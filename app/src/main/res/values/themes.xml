@@ -1,0 +1,173 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.DirectoZfy" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:fontFamily">@font/open_sans_light</item>
+        <item name="fontFamily">@font/open_sans_light</item>
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="colorAccent">@color/accent</item>
+        <item name="android:textColorPrimary">@color/text</item>
+        <item name="android:textColorSecondary">@color/text2</item>
+        <item name="android:alertDialogTheme">@style/Theme.DirectoZfy.Dialog</item>
+        <item name="alertDialogTheme">@style/Theme.DirectoZfy.Dialog</item>
+    </style>
+
+    <!-- Diálogos (confirmaciones, cola) en clave Metro -->
+    <style name="Theme.DirectoZfy.Dialog" parent="Theme.AppCompat.Dialog.Alert">
+        <item name="android:windowBackground">@color/surface</item>
+        <item name="android:textColorPrimary">@color/text</item>
+        <item name="android:textColorSecondary">@color/text2</item>
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="colorAccent">@color/accent</item>
+        <item name="android:fontFamily">@font/open_sans_light</item>
+        <item name="fontFamily">@font/open_sans_light</item>
+    </style>
+
+
+    <!-- Modales propios (ui/Modals.java): confirmaciones y menús -->
+    <style name="Theme.DirectoZfy.ConfirmDialog" parent="Theme.AppCompat.Dialog">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="windowNoTitle">true</item>
+        <item name="windowActionBar">false</item>
+        <item name="android:windowIsFloating">true</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:backgroundDimAmount">0.7</item>
+        <item name="android:fontFamily">@font/open_sans_light</item>
+        <item name="fontFamily">@font/open_sans_light</item>
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="colorAccent">@color/accent</item>
+    </style>
+
+    <!-- Configuración como modal flotante -->
+    <style name="Theme.DirectoZfy.Modal" parent="Theme.AppCompat.Dialog">
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="windowNoTitle">true</item>
+        <item name="windowActionBar">false</item>
+        <item name="android:windowIsFloating">true</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:backgroundDimAmount">0.7</item>
+        <item name="android:fontFamily">@font/open_sans_light</item>
+        <item name="fontFamily">@font/open_sans_light</item>
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="colorAccent">@color/accent</item>
+        <item name="android:textColorPrimary">@color/text</item>
+        <item name="android:textColorSecondary">@color/text2</item>
+        <item name="android:alertDialogTheme">@style/Theme.DirectoZfy.Dialog</item>
+        <item name="alertDialogTheme">@style/Theme.DirectoZfy.Dialog</item>
+    </style>
+
+    <!-- Reproductor a pantalla completa -->
+    <style name="Theme.DirectoZfy.PlayerDialog" parent="Theme.AppCompat.Dialog.Alert">
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowIsFloating">false</item>
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:fontFamily">@font/open_sans_light</item>
+        <item name="fontFamily">@font/open_sans_light</item>
+        <item name="android:textColorPrimary">@color/text</item>
+        <item name="android:textColorSecondary">@color/text2</item>
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="colorAccent">@color/accent</item>
+    </style>
+
+    <!-- Botón base: plano, rectangular, densidad de TV -->
+    <style name="Widget.Directo.Button" parent="Widget.AppCompat.Button.Borderless">
+        <item name="android:background">@drawable/selector_focus</item>
+        <item name="android:textColor">@color/item_text</item>
+        <item name="android:drawableTint">@color/item_text</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:fontFamily">@font/open_sans_light</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:minHeight">46dp</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">16dp</item>
+        <item name="android:paddingTop">0dp</item>
+        <item name="android:paddingBottom">0dp</item>
+        <item name="android:gravity">center_vertical|start</item>
+        <item name="android:drawablePadding">12dp</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:stateListAnimator">@null</item>
+    </style>
+
+    <!-- Botón de navegación lateral -->
+    <!-- Menú lateral: el texto sigue el tamaño de interfaz (sp); el alto de los botones es fijo.
+         Sin relleno a la izquierda: el icono va en un bloque 1:1 pegado al borde. -->
+    <style name="Widget.Directo.NavButton" parent="Widget.Directo.Button">
+        <item name="android:background">@drawable/selector_nav</item>
+        <!-- 14sp (antes 12sp): un poco más grande en los tres tamaños de interfaz -->
+        <item name="android:textSize">14sp</item>
+        <item name="android:minHeight">32dp</item>
+        <item name="android:drawablePadding">14dp</item>
+        <item name="android:paddingStart">0dp</item>
+        <item name="android:paddingEnd">16dp</item>
+    </style>
+
+    <!-- Botón compacto de icono -->
+    <style name="Widget.Directo.IconButton" parent="Widget.Directo.Button">
+        <item name="android:gravity">center</item>
+        <item name="android:minWidth">46dp</item>
+        <item name="android:minHeight">46dp</item>
+        <item name="android:paddingStart">8dp</item>
+        <item name="android:paddingEnd">8dp</item>
+        <item name="android:drawablePadding">0dp</item>
+    </style>
+
+    <!-- Pestaña / filtro (lista del reproductor): la activa se marca como la sección del menú -->
+    <style name="Widget.Directo.TabButton" parent="Widget.Directo.Button">
+        <item name="android:background">@drawable/selector_nav</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:minHeight">40dp</item>
+        <item name="android:paddingStart">8dp</item>
+        <item name="android:paddingEnd">8dp</item>
+        <item name="android:drawablePadding">0dp</item>
+    </style>
+
+
+    <!-- Acción secundaria del reproductor -->
+    <style name="Widget.Directo.ActionButton" parent="Widget.Directo.Button">
+        <item name="android:gravity">center</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:minHeight">44dp</item>
+        <item name="android:paddingStart">6dp</item>
+        <item name="android:paddingEnd">6dp</item>
+        <item name="android:drawablePadding">5dp</item>
+    </style>
+
+    <!-- Iconos secundarios del reproductor (barra superior) -->
+    <style name="Widget.Directo.PlayerIcon" parent="">
+        <item name="android:layout_width">48dp</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:background">@drawable/selector_player_icon</item>
+        <item name="android:padding">11dp</item>
+        <item name="android:scaleType">fitCenter</item>
+        <item name="android:tint">@color/player_toggle</item>
+        <item name="android:focusable">true</item>
+    </style>
+
+    <!-- Controles principales del reproductor: todos del mismo tamaño -->
+    <style name="Widget.Directo.PlayerControl" parent="">
+        <item name="android:layout_width">56dp</item>
+        <item name="android:layout_height">56dp</item>
+        <item name="android:background">@drawable/selector_player_icon</item>
+        <item name="android:padding">14dp</item>
+        <item name="android:scaleType">fitCenter</item>
+        <item name="android:tint">@color/item_text</item>
+        <item name="android:focusable">true</item>
+    </style>
+
+    <!-- Etiqueta de sección del menú -->
+    <style name="TextAppearance.Directo.SectionLabel" parent="TextAppearance.AppCompat.Caption">
+        <item name="android:textColor">@color/text2</item>
+        <item name="android:textSize">10sp</item>
+        <item name="android:letterSpacing">0.14</item>
+        <item name="android:textAllCaps">true</item>
+        <item name="android:fontFamily">@font/open_sans_light</item>
+    </style>
+</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Modern UI Icons / WindowsIcons (Templarian), CC BY 3.0: appbar.star (contorno: adaptación) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="25.33dp" android:height="25.33dp"
+    android:viewportWidth="76" android:viewportHeight="76">
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M 17.4167,32.25L 32.9107,32.25L 38,18L 43.0893,32.25L 58.5833,32.25L 45.6798,41.4944L 51.4583,56L 38,48.0833L 26.125,56L 30.5979,41.7104L 17.4167,32.25 Z  M 24.592,34.592 L 34.198,34.592 L 37.353,25.757 L 40.509,34.592 L 50.115,34.592 L 42.115,40.323 L 45.697,49.317 L 37.353,44.408 L 29.991,49.317 L 32.764,40.457 Z" />
+</vector>

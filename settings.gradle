@@ -1,0 +1,23 @@
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+        maven { url 'https://jitpack.io' }
+        // Fork local de librespot-java (./librespot-java, `mvn install`): solo si librespotLocal=true.
+        if (providers.gradleProperty('librespotLocal').getOrElse('false') == 'true') {
+            mavenLocal {
+                content { includeGroup 'xyz.gianlu.librespot' }
+            }
+        }
+    }
+}
+rootProject.name = "directo-zfy"
+include ':app'

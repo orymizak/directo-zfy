@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- Solo el servidor de streams local (SpotifyStreamServer, 127.0.0.1) usa HTTP en claro.
+         apresolve.spotify.com ya va por HTTPS en librespot-java 52a8c24215 (commit d62a3047ca). -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="false">localhost</domain>
+    </domain-config>
+</network-security-config>

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Carátula a pantalla completa: como selector_player_icon_strong, con un borde gris al 75 %
+     (#404040, más negro que blanco) para separar los botones de la imagen. La barra de
+     progreso no lo lleva. Con foco, el borde de acento de siempre. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_pressed="true">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/focus_fill" />
+            <stroke android:width="2dp" android:color="@color/accent" />
+        </shape>
+    </item>
+    <item android:state_focused="true">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/focus_fill" />
+            <stroke android:width="2dp" android:color="@color/accent" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#E6000000" />
+            <stroke android:width="2dp" android:color="@color/player_button_border" />
+        </shape>
+    </item>
+</selector>

@@ -1,0 +1,172 @@
+package com.directozfy.data;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Playlists del usuario (locales y online mezcladas). Cada canción se guarda con sus
+ * metadatos (mismo formato que los favoritos) para poder mostrarla aunque el stream caduque.
+ */
+public final class PlaylistManager {
+
+    private static final String PREFS_NAME = "directo-zfy-playlists";
+    private static final String KEY = "playlists_v1";
+
+    public static final class Playlist {
+        @NonNull public final String id;
+        @NonNull public String name;
+        @NonNull public final List<FavoritesManager.Entry> entries = new ArrayList<>();
+
+        Playlist(@NonNull String id, @NonNull String name) {
+            this.id = id;
+            this.name = name;
+        }
+
+        public boolean contains(@NonNull String key) {
+            for (FavoritesManager.Entry e : entries) {
+                if (e.key.equals(key)) return true;
+            }
+            return false;
+        }
+
+        @Nullable
+        public String firstThumbnail() {
+            for (FavoritesManager.Entry e : entries) {
+                if (e.thumbnail != null) return e.thumbnail;
+            }
+            return null;
+        }
+    }
+
+    private final SharedPreferences prefs;
+    private final List<Playlist> playlists = new ArrayList<>();
+
+    public PlaylistManager(@NonNull Context context) {
+        prefs = context.getApplicationContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        load();
+    }
+
+    private void load() {
+        try {
+            JSONArray arr = new JSONArray(prefs.getString(KEY, "[]"));
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.getJSONObject(i);
+                Playlist p = new Playlist(o.optString("id"), o.optString("name"));
+                JSONArray items = o.optJSONArray("items");
+                if (items != null) {
+                    for (int j = 0; j < items.length(); j++) {
+                        FavoritesManager.Entry e = FavoritesManager.Entry.fromJson(items.getJSONObject(j));
+                        if (!e.key.isEmpty()) p.entries.add(e);
+                    }
+                }
+                if (!p.id.isEmpty()) playlists.add(p);
+            }
+        } catch (JSONException ignored) {
+            // Datos corruptos: se empieza de cero.
+        }
+    }
+
+    private void save() {
+        JSONArray arr = new JSONArray();
+        for (Playlist p : playlists) {
+            try {
+                JSONObject o = new JSONObject();
+                o.put("id", p.id);
+                o.put("name", p.name);
+                JSONArray items = new JSONArray();
+                for (FavoritesManager.Entry e : p.entries) items.put(e.toJson());
+                o.put("items", items);
+                arr.put(o);
+            } catch (JSONException ignored) { }
+        }
+        prefs.edit().putString(KEY, arr.toString()).apply();
+    }
+
+    @NonNull
+    public List<Playlist> getAll() {
+        return new ArrayList<>(playlists);
+    }
+
+    @Nullable
+    public Playlist get(@Nullable String id) {
+        if (id == null) return null;
+        for (Playlist p : playlists) {
+            if (p.id.equals(id)) return p;
+        }
+        return null;
+    }
+
+    @NonNull
+    public Playlist create(@NonNull String name) {
+        Playlist p = new Playlist(Long.toString(System.currentTimeMillis(), 36), name.trim());
+        playlists.add(p);
+        save();
+        return p;
+    }
+
+    public void rename(@NonNull String id, @NonNull String name) {
+        Playlist p = get(id);
+        if (p == null) return;
+        p.name = name.trim();
+        save();
+    }
+
+    public void delete(@NonNull String id) {
+        Playlist p = get(id);
+        if (p == null) return;
+        playlists.remove(p);
+        save();
+    }
+
+    /** Devuelve false si la canción ya estaba en la playlist. */
+    public boolean add(@NonNull String id, @NonNull FavoritesManager.Entry entry) {
+        Playlist p = get(id);
+        if (p == null || p.contains(entry.key)) return false;
+        p.entries.add(entry);
+        save();
+        return true;
+    }
+
+    /** Sustituye el contenido de la playlist (selector "Añadir canciones"). */
+    public void setEntries(@NonNull String id, @NonNull List<FavoritesManager.Entry> entries) {
+        Playlist p = get(id);
+        if (p == null) return;
+        p.entries.clear();
+        p.entries.addAll(entries);
+        save();
+    }
+
+    private static final String KEY_LAST = "last_used_playlist";
+
+    /** Última playlist a la que se añadió algo (acceso rápido en el menú), o null. */
+    @Nullable
+    public Playlist getLastUsed() {
+        return get(prefs.getString(KEY_LAST, null));
+    }
+
+    public void setLastUsed(@NonNull String id) {
+        prefs.edit().putString(KEY_LAST, id).apply();
+    }
+
+    public void remove(@NonNull String id, @NonNull String key) {
+        Playlist p = get(id);
+        if (p == null) return;
+        for (int i = 0; i < p.entries.size(); i++) {
+            if (p.entries.get(i).key.equals(key)) {
+                p.entries.remove(i);
+                save();
+                return;
+            }
+        }
+    }
+}

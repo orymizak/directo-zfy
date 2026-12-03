@@ -1,0 +1,364 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Reproductor a pantalla completa.
+     Arriba: Volver (izquierda) e iconos secundarios + ojo de la lista (derecha, fuera de la lista).
+     Centro: carátula que cubre siempre el alto (si no cabe de ancho se recorta) y, a la derecha,
+     la lista ocultable. Abajo: progreso y una sola fila de controles del mismo tamaño. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/player_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg">
+
+    <!-- Fondo: la carátula desenfocada y oscurecida -->
+    <ImageView
+        android:id="@+id/player_art_bg"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@null"
+        android:scaleType="centerCrop" />
+
+    <!-- Portada dinámica: fotos del artista con fundido y movimiento lento (si hay) -->
+    <com.directozfy.ui.DynamicCoverView
+        android:id="@+id/player_dynamic"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:id="@+id/player_dim"
+        android:background="#A6000000" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="horizontal">
+
+            <!-- Columna izquierda: carátula + controles. Sin recorte: con los controles ocultos,
+                 los avisos bajan por debajo del panel de la carátula y antes se cortaban. -->
+            <LinearLayout
+                android:clipChildren="false"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <!-- Barra superior -->
+                <LinearLayout
+                    android:id="@+id/player_top"
+                    android:layout_width="match_parent"
+                    android:layout_height="68dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="16dp"
+                    android:paddingEnd="16dp">
+
+                    <Button
+                        android:id="@+id/player_back"
+                        style="@style/Widget.Directo.Button"
+                        android:layout_width="wrap_content"
+                        android:layout_height="48dp"
+                        android:background="@drawable/selector_player_icon"
+                        android:contentDescription="@string/player_back"
+                        android:drawableStart="@drawable/ic_mdi_back"
+                        android:drawablePadding="10dp"
+                        android:minWidth="48dp"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="14dp"
+                        android:text="@string/player_back" />
+
+                    <Space
+                        android:layout_width="0dp"
+                        android:layout_height="1dp"
+                        android:layout_weight="1" />
+
+                    <ImageButton
+                        android:id="@+id/p_shuffle"
+                        style="@style/Widget.Directo.PlayerIcon"
+                        android:contentDescription="@string/hint_shuffle"
+                        android:src="@drawable/ic_mdi_shuffle" />
+
+                    <ImageButton
+                        android:id="@+id/p_repeat"
+                        style="@style/Widget.Directo.PlayerIcon"
+                        android:layout_marginStart="8dp"
+                        android:contentDescription="@string/hint_repeat"
+                        android:src="@drawable/ic_mdi_repeat_off" />
+
+                    <ImageButton
+                        android:id="@+id/p_favorite"
+                        style="@style/Widget.Directo.PlayerIcon"
+                        android:layout_marginStart="8dp"
+                        android:contentDescription="@string/hint_favorite"
+                        android:src="@drawable/ic_mdi_star_outline" />
+
+                    <!-- Temporizador: con los minutos restantes encima (solo el número) -->
+                    <FrameLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp">
+
+                        <ImageButton
+                            android:id="@+id/p_sleep"
+                            style="@style/Widget.Directo.PlayerIcon"
+                            android:contentDescription="@string/hint_sleep"
+                            android:src="@drawable/ic_mdi_timer" />
+
+                        <TextView
+                            android:id="@+id/p_sleep_badge"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_gravity="bottom|end"
+                            android:background="@color/accent"
+                            android:paddingStart="3dp"
+                            android:paddingEnd="3dp"
+                            android:textColor="@color/on_accent"
+                            android:textSize="11dp"
+                            android:visibility="gone" />
+                    </FrameLayout>
+
+                    <ImageButton
+                        android:id="@+id/player_eye"
+                        style="@style/Widget.Directo.PlayerIcon"
+                        android:layout_marginStart="8dp"
+                        android:contentDescription="@string/hint_list_hide"
+                        android:src="@drawable/ic_mdi_eye_off" />
+                </LinearLayout>
+
+                <FrameLayout
+                    android:id="@+id/player_art_panel"
+                    android:clipChildren="false"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1">
+
+                    <com.directozfy.ui.FillHeightImageView
+                        android:id="@+id/player_art"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:contentDescription="@null"
+                        android:src="@drawable/art_placeholder" />
+
+                    <!-- Avisos del reproductor: abajo a la derecha, sobre la barra y fuera de la lista -->
+                    <FrameLayout
+                        android:id="@+id/notice_host"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent" />
+                </FrameLayout>
+
+                <!-- Controles: debajo de la carátula, no encima -->
+                <LinearLayout
+                    android:id="@+id/player_controls"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingStart="24dp"
+                    android:paddingTop="10dp"
+                    android:paddingEnd="24dp"
+                    android:paddingBottom="16dp">
+
+                    <!-- Nombre de pista + barra de tiempo: un bloque (con carátula completa lleva
+                         un fondo oscuro compartido para leerse sobre la imagen) -->
+                    <LinearLayout
+                        android:id="@+id/player_info_box"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical">
+
+                    <!-- Título y artista a todo el ancho; el tiempo a la derecha -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="bottom"
+                        android:orientation="horizontal">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:id="@+id/player_title"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:ellipsize="end"
+                                android:maxLines="1"
+                                android:text="@string/no_song_playing"
+                                android:textColor="@color/text"
+                                android:textSize="20sp" />
+
+                            <TextView
+                                android:id="@+id/player_artist"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:ellipsize="end"
+                                android:maxLines="1"
+                                android:textColor="@color/text2"
+                                android:textSize="14sp" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/player_progress"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="16dp"
+                            android:textColor="@color/text2"
+                            android:textSize="14sp" />
+                    </LinearLayout>
+
+                    <ProgressBar
+                        android:id="@+id/player_progress_bar"
+                        style="?android:attr/progressBarStyleHorizontal"
+                        android:layout_width="match_parent"
+                        android:layout_height="10dp"
+                        android:layout_marginTop="8dp"
+                        android:background="@drawable/selector_progress_focus"
+                        android:contentDescription="@string/hint_progress"
+                        android:focusable="true"
+                        android:max="1000"
+                        android:nextFocusDown="@id/p_playpause"
+                        android:nextFocusUp="@id/player_back"
+                        android:paddingStart="4dp"
+                        android:paddingTop="2dp"
+                        android:paddingEnd="4dp"
+                        android:paddingBottom="2dp"
+                        android:progress="0"
+                        android:progressBackgroundTint="@color/track"
+                        android:progressTint="@color/accent" />
+                    </LinearLayout>
+
+                    <!-- Una sola fila de controles, todos del mismo tamaño -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:gravity="center"
+                        android:orientation="horizontal">
+
+                        <ImageButton
+                            android:id="@+id/p_seek_back"
+                            style="@style/Widget.Directo.PlayerControl"
+                            android:contentDescription="@string/hint_seek_back"
+                            android:nextFocusUp="@id/player_progress_bar"
+                            android:src="@drawable/ic_mdi_rewind" />
+
+                        <ImageButton
+                            android:id="@+id/p_prev"
+                            style="@style/Widget.Directo.PlayerControl"
+                            android:layout_marginStart="10dp"
+                            android:contentDescription="@string/prev"
+                            android:nextFocusUp="@id/player_progress_bar"
+                            android:src="@drawable/ic_prev" />
+
+                        <ImageButton
+                            android:id="@+id/p_playpause"
+                            style="@style/Widget.Directo.PlayerControl"
+                            android:layout_marginStart="10dp"
+                            android:contentDescription="@string/play"
+                            android:nextFocusUp="@id/player_progress_bar"
+                            android:src="@drawable/ic_play" />
+
+                        <ImageButton
+                            android:id="@+id/p_next"
+                            style="@style/Widget.Directo.PlayerControl"
+                            android:layout_marginStart="10dp"
+                            android:contentDescription="@string/next"
+                            android:nextFocusUp="@id/player_progress_bar"
+                            android:src="@drawable/ic_next" />
+
+                        <ImageButton
+                            android:id="@+id/p_seek_forward"
+                            style="@style/Widget.Directo.PlayerControl"
+                            android:layout_marginStart="10dp"
+                            android:contentDescription="@string/hint_seek_forward"
+                            android:nextFocusUp="@id/player_progress_bar"
+                            android:src="@drawable/ic_mdi_forward" />
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- Lista de reproducción (derecha); se oculta con el ojo de la barra superior -->
+            <LinearLayout
+                android:id="@+id/player_list_panel"
+                android:layout_width="400dp"
+                android:layout_height="match_parent"
+                android:background="#E6151B17"
+                android:orientation="vertical"
+                android:paddingStart="12dp"
+                android:paddingTop="12dp"
+                android:paddingEnd="12dp">
+
+                <!-- La separación va a la derecha de cada pestaña: si "Online" no está, "Cola"
+                     queda alineada con las filas de abajo -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <Button
+                        android:id="@+id/filter_search_button"
+                        style="@style/Widget.Directo.TabButton"
+                        android:layout_width="0dp"
+                        android:layout_height="40dp"
+                        android:layout_marginEnd="4dp"
+                        android:layout_weight="1"
+                        android:nextFocusRight="@id/filter_queue_button"
+                        android:text="@string/filter_results" />
+
+                    <Button
+                        android:id="@+id/filter_queue_button"
+                        style="@style/Widget.Directo.TabButton"
+                        android:layout_width="0dp"
+                        android:layout_height="40dp"
+                        android:layout_marginEnd="4dp"
+                        android:layout_weight="1"
+                        android:nextFocusLeft="@id/filter_search_button"
+                        android:nextFocusRight="@id/filter_history_button"
+                        android:text="@string/filter_queue" />
+
+                    <Button
+                        android:id="@+id/filter_history_button"
+                        style="@style/Widget.Directo.TabButton"
+                        android:layout_width="0dp"
+                        android:layout_height="40dp"
+                        android:layout_weight="1"
+                        android:nextFocusLeft="@id/filter_queue_button"
+                        android:nextFocusRight="@id/filter_history_button"
+                        android:text="@string/filter_history" />
+                </LinearLayout>
+
+                <ListView
+                    android:id="@+id/player_list_view"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_marginTop="8dp"
+                    android:layout_weight="1"
+                    android:divider="@null"
+                    android:dividerHeight="3dp"
+                    android:scrollbars="none" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Pista de qué hace el botón enfocado (se coloca junto al botón) -->
+    <TextView
+        android:id="@+id/player_hint"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:background="#F2131915"
+        android:maxWidth="360dp"
+        android:paddingStart="12dp"
+        android:paddingTop="6dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="6dp"
+        android:textColor="@color/text"
+        android:textSize="14sp"
+        android:visibility="invisible" />
+</FrameLayout>

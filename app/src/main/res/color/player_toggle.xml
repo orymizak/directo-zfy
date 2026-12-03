@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Interruptor del reproductor: acento si está activo; blanco si no -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_activated="true" android:color="@color/accent" />
+    <item android:color="@color/text" />
+</selector>

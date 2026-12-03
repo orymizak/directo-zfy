@@ -1,0 +1,25 @@
+*.iml
+.gradle
+/local.properties
+/.idea/
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+app/build/
+app/src/main/cpp/python-headers/
+
+# Ideas y experimentos fuera del repositorio público (yt-dlp, notas internas)
+/ideas/
+
+# Clon del fork de librespot-java (orymizak/librespot-java): trabajo y documentación; se conserva
+/librespot-java/
+
+AGENTS.md
+# Clon de referencia de librespot (Rust), solo documentación
+/librespot-rust/
+
+# Especificación original (interna), fuera del repositorio público
+/docs/INSTRUCCIONES-originales.md

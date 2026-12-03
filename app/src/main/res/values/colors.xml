@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Paleta de directo-zfy: fondo oscuro de la familia directo-* con el degradado del logo
+         (#083518 → #1DB954). Los neutros llevan un tinte verde leve. -->
+    <color name="brand_dark">#FF083518</color>
+    <color name="bg">#FF0D110F</color>
+    <color name="surface">#FF151B17</color>
+    <color name="surface2">#FF1B231E</color>
+    <color name="item">#FF131915</color>
+    <color name="item_active">#FF0F2A19</color>
+    <color name="accent">#FF1DB954</color>
+    <color name="accent_dim">#261DB954</color>
+    <color name="accent_red">#FFEF4444</color>
+    <color name="favorite">#FFFFA000</color>
+    <color name="text">#FFFFFFFF</color>
+    <color name="text2">#FF93A39A</color>
+    <color name="on_accent">#FF000000</color>
+    <color name="focus">#FFFFFFFF</color>
+    <color name="overlay_focus">#261DB954</color>
+    <color name="divider">#261DB954</color>
+    <color name="track">#33FFFFFF</color>
+    <color name="button_strong">#FF26302A</color>
+    <!-- Foco: el verde oscuro del logo con borde de acento; el texto sigue blanco -->
+    <color name="focus_fill">#FF083518</color>
+    <color name="selected_fill">#FF1C2620</color>
+    <color name="index_bg">#FF1A211C</color>
+    <color name="index_bg_focus">#FF083518</color>
+    <color name="modal_bar">#FF0F1411</color>
+    <!-- Separadores sobrios de modales y configuración (antes 0xFF3A2D36 en código) -->
+    <color name="line">#FF2C3A31</color>
+    <!-- Texto secundario sobre fila enfocada -->
+    <color name="item_text2_focus">#FFD9E6DE</color>
+    <!-- Botón de descarga: ya descargada (verde de marca) -->
+    <color name="downloaded">#FF1DB954</color>
+    <!-- Carátula completa: borde de los botones (gris al 75 %, más negro que blanco) -->
+    <color name="player_button_border">#FF404040</color>
+</resources>

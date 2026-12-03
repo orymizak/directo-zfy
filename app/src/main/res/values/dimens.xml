@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Alto de fila y del buscador: índice, carátula y botones son cuadrados de este lado -->
+    <dimen name="row_height">56dp</dimen>
+    <!-- Separación lateral entre el cuerpo de la fila y sus botones -->
+    <dimen name="row_gap">4dp</dimen>
+</resources>
