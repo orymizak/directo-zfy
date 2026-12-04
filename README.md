@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/logo-readme.png" alt="Directo Zfy" width="400">
+  <img src="docs/logo.png" alt="Directo Zfy" width="400">
 </p>
 
 <p align="center">
