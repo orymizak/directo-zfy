@@ -24,7 +24,7 @@ jobs:
       matrix:
         include:
           - label: macos-arm64
-            os: macos-14
+            os: macos-latest
             pkg_type: dmg
             artifact_ext: dmg
           - label: windows-x64
