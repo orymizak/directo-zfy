@@ -44,12 +44,40 @@
                 android:paddingBottom="12dp">
 
                 <TextView
+                    android:id="@+id/section_library_label"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="20dp"
                     android:layout_marginBottom="6dp"
                     android:text="@string/section_library"
                     android:textAppearance="@style/TextAppearance.Directo.SectionLabel" />
+
+                <!-- Local | Remoto (biblioteca de la cuenta de Spotify). Solo con lo online
+                     activado en Configuración › Avanzado; si no, se ve "Biblioteca". -->
+                <LinearLayout
+                    android:id="@+id/nav_side_tabs"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="8dp"
+                    android:orientation="horizontal"
+                    android:visibility="gone">
+
+                    <Button
+                        android:id="@+id/nav_local_tab"
+                        style="@style/Widget.Directo.TabButton"
+                        android:layout_width="0dp"
+                        android:layout_height="40dp"
+                        android:layout_weight="1"
+                        android:text="@string/nav_local" />
+
+                    <Button
+                        android:id="@+id/nav_remote_tab"
+                        style="@style/Widget.Directo.TabButton"
+                        android:layout_width="0dp"
+                        android:layout_height="40dp"
+                        android:layout_weight="1"
+                        android:text="@string/nav_remote" />
+                </LinearLayout>
 
                 <!-- Secciones a todo el ancho (sin márgenes laterales), con separadores apenas
                      visibles; el icono va en un bloque 1:1 rosa (ver MainActivity.styleNavIcon). -->
@@ -93,12 +121,39 @@
                     android:text="@string/online_search" />
 
                 <Button
+                    android:id="@+id/remote_favorites_button"
+                    style="@style/Widget.Directo.NavButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="36dp"
+                    android:drawableStart="@drawable/ic_star"
+                    android:text="@string/favorites"
+                    android:visibility="gone" />
+
+                <Button
+                    android:id="@+id/remote_playlists_button"
+                    style="@style/Widget.Directo.NavButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="36dp"
+                    android:drawableStart="@drawable/ic_playlist"
+                    android:text="@string/playlists"
+                    android:visibility="gone" />
+
+                <Button
                     android:id="@+id/history_button"
                     style="@style/Widget.Directo.NavButton"
                     android:layout_width="match_parent"
                     android:layout_height="36dp"
                     android:drawableStart="@drawable/ic_mdi_history"
                     android:text="@string/history" />
+
+                <Button
+                    android:id="@+id/remote_history_button"
+                    style="@style/Widget.Directo.NavButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="36dp"
+                    android:drawableStart="@drawable/ic_mdi_history"
+                    android:text="@string/history"
+                    android:visibility="gone" />
                 </LinearLayout>
 
                 <Button

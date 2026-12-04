@@ -115,7 +115,12 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
     private static final int MODE_ONLINE = 2;
     private static final int MODE_FAVORITES = 3;
     private static final int MODE_HISTORY = 4;
-    private static final String[] SECTION_KEYS = {"songs", "playlists", "online", "favorites", "history"};
+    // Lado "Remoto" del menú: biblioteca de la cuenta de Spotify (MODE_ONLINE es su "Canciones").
+    private static final int MODE_REMOTE_FAVORITES = 5;
+    private static final int MODE_REMOTE_PLAYLISTS = 6;
+    private static final int MODE_REMOTE_HISTORY = 7;
+    private static final String[] SECTION_KEYS = {"songs", "playlists", "online", "favorites", "history",
+            "remote_favorites", "remote_playlists", "remote_history"};
 
     private AppSettings appSettings;
     private float appliedHudScale = 1f;
@@ -142,6 +147,24 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
     private Button onlineButton;
     private Button favoritesButton;
     private Button historyButton;
+    private Button remoteFavoritesButton;
+    private Button remotePlaylistsButton;
+    private Button remoteHistoryButton;
+    private Button navLocalTab;
+    private Button navRemoteTab;
+    private View navSideTabs;
+    private View sectionLibraryLabel;
+    /** Menú en "Remoto" (solo si lo online está activado). */
+    private boolean remoteSide = false;
+    private com.directozfy.spotify.SpotifyLibrary spotifyLibrary;
+    private final ExecutorService remoteExecutor = Executors.newSingleThreadExecutor();
+    private final AtomicInteger remoteGeneration = new AtomicInteger(0);
+    /** Caché de la biblioteca remota (null = sin cargar) y de qué cuenta es. */
+    @Nullable private List<Song> remoteSaved;
+    @Nullable private List<Song> remoteRecent;
+    @Nullable private List<PlaylistManager.Playlist> remotePlaylists;
+    @Nullable private String remoteCacheUser;
+    @Nullable private String openRemotePlaylistUri;
     private ImageButton scanButton;
     private Button usbButton;
     private Button settingsButton;
@@ -229,7 +252,7 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
     private int mode = MODE_SONGS;
     @Nullable private String openPlaylistId = null;
     /** Búsqueda aplicada en cada sección (cada sección tiene la suya). */
-    private final String[] sectionQuery = {"", "", "", "", ""};
+    private final String[] sectionQuery = {"", "", "", "", "", "", "", ""};
     private String lastOnlineQuery = "";
     private String lastOnlineError = null;
     private boolean lastOnlineNoProviders = false;
@@ -406,6 +429,18 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
         onlineButton = findViewById(R.id.online_button);
         favoritesButton = findViewById(R.id.favorites_button);
         historyButton = findViewById(R.id.history_button);
+        remoteFavoritesButton = findViewById(R.id.remote_favorites_button);
+        remotePlaylistsButton = findViewById(R.id.remote_playlists_button);
+        remoteHistoryButton = findViewById(R.id.remote_history_button);
+        navLocalTab = findViewById(R.id.nav_local_tab);
+        navRemoteTab = findViewById(R.id.nav_remote_tab);
+        navSideTabs = findViewById(R.id.nav_side_tabs);
+        sectionLibraryLabel = findViewById(R.id.section_library_label);
+        spotifyLibrary = new com.directozfy.spotify.SpotifyLibrary(this);
+        // La app abre siempre en la biblioteca local (decisión del usuario, 03-12-2026).
+        remoteSide = false;
+        // En Remoto, "Buscar online" es la sección "Canciones" de la cuenta.
+        onlineButton.setText(R.string.songs);
         scanButton = findViewById(R.id.scan_button);
         usbButton = findViewById(R.id.usb_button);
         settingsButton = findViewById(R.id.settings_button);
@@ -457,17 +492,23 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
         playlistAdapter = new PlaylistAdapter(new PlaylistAdapter.Listener() {
             @Override
             public void onPlaylistClick(@NonNull PlaylistManager.Playlist playlist) {
-                openPlaylist(playlist.id, true);
+                if (playlist.isRemote()) openRemotePlaylist(playlist, true);
+                else openPlaylist(playlist.id, true);
             }
 
             @Override
             public void onPlaylistLongClick(@NonNull PlaylistManager.Playlist playlist) {
-                showPlaylistMenu(playlist);
+                if (playlist.isRemote()) showRemotePlaylistMenu(playlist);
+                else showPlaylistMenu(playlist);
             }
 
             @Override
             public void onPlay(@NonNull PlaylistManager.Playlist playlist) {
-                playPlaylist(playlist);
+                if (playlist.isRemote() && playlist.entries.isEmpty()) {
+                    loadRemotePlaylist(playlist, () -> playPlaylist(playlist));
+                } else {
+                    playPlaylist(playlist);
+                }
             }
 
             @Override
@@ -503,7 +544,8 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
 
         // Menú lateral con el diseño de las filas: icono en un bloque 1:1 rosa.
         for (Button b : new Button[]{songsButton, favoritesButton, playlistsButton, onlineButton,
-                historyButton, usbButton}) styleNavIcon(b);
+                historyButton, usbButton, remoteFavoritesButton, remotePlaylistsButton,
+                remoteHistoryButton}) styleNavIcon(b);
         // La sección inicial también se marca (antes solo al cambiar de sección).
         selectNav();
         // Número de elementos de cada sección, dentro del botón del menú (a la derecha).
@@ -512,6 +554,9 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
         navCounts[MODE_ONLINE] = attachCount(onlineButton);
         navCounts[MODE_FAVORITES] = attachCount(favoritesButton);
         navCounts[MODE_HISTORY] = attachCount(historyButton);
+        navCounts[MODE_REMOTE_FAVORITES] = attachCount(remoteFavoritesButton);
+        navCounts[MODE_REMOTE_PLAYLISTS] = attachCount(remotePlaylistsButton);
+        navCounts[MODE_REMOTE_HISTORY] = attachCount(remoteHistoryButton);
         // Descargas en curso: número a la derecha del botón del gestor, en el color de acento.
         managerCount = attachCount(managerButton);
         managerCount.paint.setColor(ContextCompat.getColor(this, R.color.accent));
@@ -521,12 +566,45 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
         bindNav(onlineButton, MODE_ONLINE, this::showOnlineSearch);
         bindNav(favoritesButton, MODE_FAVORITES, this::showFavorites);
         bindNav(historyButton, MODE_HISTORY, this::showHistory);
-        scanButton.setOnClickListener(v -> refreshLibrary());
+        bindNav(remoteFavoritesButton, MODE_REMOTE_FAVORITES, this::showRemoteFavorites);
+        bindNav(remotePlaylistsButton, MODE_REMOTE_PLAYLISTS, this::showRemotePlaylists);
+        bindNav(remoteHistoryButton, MODE_REMOTE_HISTORY, this::showRemoteHistory);
+        navLocalTab.setOnClickListener(v -> switchNavSide(false));
+        navRemoteTab.setOnClickListener(v -> switchNavSide(true));
+        // Con el mando, Local | Remoto cambian solo con mover el foco (sin pulsar OK), como las
+        // pestañas de los modales. Un foco automático (sin tecla) no cambia de lado.
+        View.OnFocusChangeListener sideOnFocus = (v, has) -> {
+            if (!has || getWindow().getDecorView().isInTouchMode()) return;
+            if (android.os.SystemClock.uptimeMillis() - lastNavKeyAt > 400L) return;
+            boolean remote = v == navRemoteTab;
+            if (remote != remoteSide) switchNavSide(remote, false);
+        };
+        navLocalTab.setOnFocusChangeListener(sideOnFocus);
+        navRemoteTab.setOnFocusChangeListener(sideOnFocus);
+        // D-pad: entre Local y Remoto a izquierda/derecha (sin esto, izquierda desde Remoto
+        // saltaba a la tarjeta de "reproduciendo"); a la izquierda de Local no hay nada.
+        navRemoteTab.setNextFocusLeftId(R.id.nav_local_tab);
+        navLocalTab.setNextFocusRightId(R.id.nav_remote_tab);
+        navLocalTab.setNextFocusLeftId(R.id.nav_local_tab);
+        navLocalTab.setNextFocusUpId(R.id.nav_local_tab);
+        navRemoteTab.setNextFocusUpId(R.id.nav_remote_tab);
+        // ▲ desde la primera sección sube a la pestaña de su lado (no a la otra).
+        songsButton.setNextFocusUpId(R.id.nav_local_tab);
+        onlineButton.setNextFocusUpId(R.id.nav_remote_tab);
+        applyNavSide();
+        scanButton.setOnClickListener(v -> {
+            if (isRemoteMode(mode)) reloadRemote(); else refreshLibrary();
+        });
         usbButton.setOnClickListener(v -> pickUsbFolder());
         settingsButton.setOnClickListener(v ->
                 startActivity(new Intent(this, SettingsActivity.class)));
         managerButton.setOnClickListener(v -> showDownloadManager());
         backButton.setOnClickListener(v -> {
+            if (mode == MODE_REMOTE_PLAYLISTS) {
+                showRemotePlaylists();
+                remotePlaylistsButton.requestFocus();
+                return;
+            }
             showPlaylists();
             playlistsButton.requestFocus();
         });
@@ -534,7 +612,22 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
         setupSearchBar();
         // Se dispara antes que el OnFocusChangeListener de la vista que gana el foco.
         getWindow().getDecorView().getViewTreeObserver().addOnGlobalFocusChangeListener(
-                (oldF, newF) -> previousFocus = oldF);
+                (oldF, newF) -> {
+                    previousFocus = oldF;
+                    // Local | Remoto son lo primero enfocable de la ventana: cuando la vista con
+                    // el foco desaparece (la lista se recarga, una fila se quita), Android lo
+                    // manda ahí sin que el usuario lo pida. Si no vino de una tecla, se devuelve
+                    // a la sección actual del menú.
+                    if ((newF == navLocalTab || newF == navRemoteTab) && !getWindow().getDecorView().isInTouchMode()
+                            && android.os.SystemClock.uptimeMillis() - lastNavKeyAt > 400L) {
+                        handler.post(() -> {
+                            View cur = getCurrentFocus();
+                            if (cur != navLocalTab && cur != navRemoteTab) return;
+                            View nav = currentNavButton();
+                            if (nav.getVisibility() == View.VISIBLE) nav.requestFocus();
+                        });
+                    }
+                });
 
         if (nowPlayingBoxView != null) {
             nowPlayingBoxView.setOnClickListener(v -> showPlayerDialog());
@@ -592,6 +685,12 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
             main.edit().remove(AppSettings.KEY_JUST_RESET).apply();
             handler.postDelayed(() -> Notice.makeText(this, R.string.reset_all_done, Toast.LENGTH_LONG).show(), 600);
         }
+        // Al abrir, el foco empieza en la sección actual (sin esto quedaba en el contenedor del
+        // menú y la primera tecla lo llevaba a "Local").
+        songsButton.post(() -> {
+            View cur = getCurrentFocus();
+            if (cur == null || cur instanceof android.widget.ScrollView) currentNavButton().requestFocus();
+        });
         // Sesión guardada: se reconecta en segundo plano (el inicio de sesión vive en Avanzado).
         if (appSettings.isOnlineSearchEnabled()) {
             com.directozfy.spotify.SpotifySessionManager.getInstance(this).reconnectQuietly(null);
@@ -605,6 +704,10 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
     @Override
     protected void onResume() {
         super.onResume();
+        // Al volver (p. ej. tras el reposo de la TV) se revive la sesión de Spotify si se cayó.
+        if (appSettings != null && appSettings.isOnlineSearchEnabled()) {
+            com.directozfy.spotify.SpotifySessionManager.getInstance(this).reconnectQuietly(null);
+        }
         if (Math.abs(appSettings.getHudScale() - appliedHudScale) > 0.01f) {
             recreate();
             return;
@@ -644,6 +747,7 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
         scanExecutor.shutdownNow();
         onlineExecutor.shutdownNow();
         prefetchExecutor.shutdownNow();
+        remoteExecutor.shutdownNow();
         downloadExecutor.shutdownNow();
         if (metadataRepository != null) metadataRepository.shutdown();
         if (onlineSearchCoordinator != null) onlineSearchCoordinator.shutdown();
@@ -677,10 +781,10 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
 
     private void syncUiWithSettings() {
         boolean onlineEnabled = appSettings.isOnlineSearchEnabled();
-        onlineButton.setVisibility(onlineEnabled ? View.VISIBLE : View.GONE);
+        applyNavSide();
         managerButton.setVisibility(downloadsAvailable() ? View.VISIBLE : View.GONE);
-        if (!onlineEnabled && mode == MODE_ONLINE) {
-            if (onlineButton.hasFocus() || onlineQueryInput.hasFocus() || onlineSearchSubmit.hasFocus()) {
+        if (!onlineEnabled && (mode == MODE_ONLINE || isRemoteMode(mode))) {
+            if (getCurrentFocus() == null || !isInside(getCurrentFocus(), listView)) {
                 songsButton.requestFocus();
             }
             showSongs();
@@ -793,6 +897,12 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
             case MODE_FAVORITES: showFavorites(); break;
             case MODE_HISTORY: showHistory(); break;
             case MODE_ONLINE: renderOnlineState(); break;
+            case MODE_REMOTE_FAVORITES: showRemoteFavorites(); break;
+            case MODE_REMOTE_HISTORY: showRemoteHistory(); break;
+            case MODE_REMOTE_PLAYLISTS:
+                PlaylistManager.Playlist open = findRemotePlaylist(openRemotePlaylistUri);
+                if (open != null) openRemotePlaylist(open, false); else showRemotePlaylists();
+                break;
             default: applySongFilter(false); break;
         }
     }
@@ -1068,12 +1178,16 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
         onlineButton.setSelected(mode == MODE_ONLINE);
         favoritesButton.setSelected(mode == MODE_FAVORITES);
         historyButton.setSelected(mode == MODE_HISTORY);
+        remoteFavoritesButton.setSelected(mode == MODE_REMOTE_FAVORITES);
+        remotePlaylistsButton.setSelected(mode == MODE_REMOTE_PLAYLISTS);
+        remoteHistoryButton.setSelected(mode == MODE_REMOTE_HISTORY);
     }
 
     /** Cambia de sección: título, botones del buscador y su búsqueda propia. */
     private void enterMode(int newMode) {
         mode = newMode;
         if (newMode != MODE_PLAYLISTS) openPlaylistId = null;
+        if (newMode != MODE_REMOTE_PLAYLISTS) openRemotePlaylistUri = null;
         backButton.setVisibility(View.GONE);
         sectionTitle.setVisibility(View.VISIBLE);
         addSongsButton.setVisibility(View.GONE);
@@ -1082,15 +1196,21 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
         addSongsSeparator.setVisibility(newMode == MODE_PLAYLISTS ? View.VISIBLE : View.GONE);
         // "Actualizar" (biblioteca y metadatos) a la derecha de la lupa: en Canciones y en
         // Playlists (lista y dentro de una playlist).
-        scanButton.setVisibility(newMode == MODE_SONGS || newMode == MODE_PLAYLISTS ? View.VISIBLE : View.GONE);
+        // En Remoto, el mismo botón recarga desde Spotify.
+        scanButton.setVisibility(newMode == MODE_SONGS || newMode == MODE_PLAYLISTS || isRemoteMode(newMode)
+                ? View.VISIBLE : View.GONE);
+        scanButton.setContentDescription(getString(isRemoteMode(newMode) ? R.string.remote_refresh : R.string.scan_music));
         onlineSearchBar.setVisibility(View.VISIBLE);
         selectNav();
         int title;
         switch (newMode) {
             case MODE_PLAYLISTS: title = R.string.playlists; break;
-            case MODE_ONLINE: title = R.string.online_search; break;
-            case MODE_FAVORITES: title = R.string.favorites; break;
-            case MODE_HISTORY: title = R.string.history; break;
+            case MODE_ONLINE: title = R.string.songs; break;
+            case MODE_FAVORITES:
+            case MODE_REMOTE_FAVORITES: title = R.string.favorites; break;
+            case MODE_REMOTE_PLAYLISTS: title = R.string.playlists; break;
+            case MODE_HISTORY:
+            case MODE_REMOTE_HISTORY: title = R.string.history; break;
             default: title = R.string.songs; break;
         }
         sectionTitle.setText(title);
@@ -1112,6 +1232,9 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
             swappingList = false;
         }
     }
+
+    /** Última tecla pulsada (para distinguir un cambio de foco del usuario de uno automático). */
+    private long lastNavKeyAt = 0L;
 
     /** Vista que tenía el foco justo antes del cambio actual (lo anota un oyente global). */
     @Nullable private View previousFocus;
@@ -1198,7 +1321,7 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
 
     // ---- Número de elementos en el menú lateral ----
 
-    private final CountDrawable[] navCounts = new CountDrawable[5];
+    private final CountDrawable[] navCounts = new CountDrawable[8];
 
     /** Texto dibujado a la derecha del botón (como drawableEnd), alineado al borde. */
     private static final class CountDrawable extends android.graphics.drawable.Drawable {
@@ -1233,8 +1356,7 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
         CountDrawable d = navCounts[m];
         if (d == null || d.text.equals(text)) return;
         d.text = text;
-        Button b = m == MODE_SONGS ? songsButton : m == MODE_PLAYLISTS ? playlistsButton
-                : m == MODE_ONLINE ? onlineButton : m == MODE_FAVORITES ? favoritesButton : historyButton;
+        Button b = (Button) navButtonFor(m);
         d.setBounds(0, 0, d.getIntrinsicWidth(), d.getIntrinsicHeight());
         android.graphics.drawable.Drawable[] cd = b.getCompoundDrawablesRelative();
         b.setCompoundDrawablesRelative(cd[0], null, text.isEmpty() ? null : d, null);
@@ -1250,12 +1372,16 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
         setNavCount(MODE_PLAYLISTS, String.valueOf(playlistManager.getAll().size()));
         setNavCount(MODE_ONLINE, onlineTracks.isEmpty() ? "" : String.valueOf(onlineTracks.size()));
         setNavCount(MODE_HISTORY, String.valueOf(historyManager.getAll().size()));
+        setNavCount(MODE_REMOTE_FAVORITES, remoteSaved == null ? "" : String.valueOf(remoteSaved.size()));
+        setNavCount(MODE_REMOTE_PLAYLISTS, remotePlaylists == null ? "" : String.valueOf(remotePlaylists.size()));
+        setNavCount(MODE_REMOTE_HISTORY, remoteRecent == null ? "" : String.valueOf(remoteRecent.size()));
     }
 
     /** Enfocar una sección cambia el contenido sin mover el foco; confirmar lleva al buscador. */
     private void bindNav(@NonNull View button, int targetMode, @NonNull Runnable show) {
         button.setOnFocusChangeListener((v, hasFocus) -> {
-            if (!hasFocus || swappingList || (mode == targetMode && openPlaylistId == null)) return;
+            if (!hasFocus || swappingList || (mode == targetMode && openPlaylistId == null
+                    && openRemotePlaylistUri == null)) return;
             // Solo si el usuario se mueve dentro del menú (o sube desde la tarjeta). Un foco que
             // Android reasigna tras perderse (fila quitada, lista oculta) llega sin foco previo.
             View from = previousFocus;
@@ -1270,7 +1396,7 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
             }
         });
         button.setOnClickListener(v -> {
-            if (!(mode == targetMode && openPlaylistId == null)) show.run();
+            if (!(mode == targetMode && openPlaylistId == null && openRemotePlaylistUri == null)) show.run();
             if (onlineSearchBar.getVisibility() == View.VISIBLE) onlineQueryInput.requestFocus();
         });
     }
@@ -1282,6 +1408,9 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
         boolean cardVisible = nowPlayingBoxView != null && nowPlayingBoxView.getVisibility() == View.VISIBLE;
         historyButton.setNextFocusDownId(usbVisible ? View.NO_ID
                 : (cardVisible ? R.id.now_playing_box : R.id.history_button));
+        if (remoteHistoryButton != null) {
+            remoteHistoryButton.setNextFocusDownId(cardVisible ? R.id.now_playing_box : R.id.remote_history_button);
+        }
         usbButton.setNextFocusDownId(cardVisible ? R.id.now_playing_box : R.id.usb_button);
     }
 
@@ -1396,8 +1525,8 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
             showPlayerDialog();
             return;
         }
-        if (mode == MODE_HISTORY) {
-            // Historial: reproduce desde aquí todas las de la lista, en el orden visible.
+        if (mode == MODE_HISTORY || isRemoteMode(mode)) {
+            // Historial y listas de Spotify: reproduce desde aquí todas las de la lista, en orden.
             playSequence(shownSongs, position);
             return;
         }
@@ -1502,8 +1631,10 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
      * consecutivas entran a la cola enseguida; cada online se extrae justo antes de hacer falta
      * (sus enlaces caducan). Las canciones borradas se saltan.
      */
-    private void playSequence(@NonNull List<Song> list, int index) {
-        if (index < 0 || index >= list.size() || playerController == null) return;
+    private void playSequence(@NonNull List<Song> original, int index) {
+        if (index < 0 || index >= original.size() || playerController == null) return;
+        // Las canciones online ya descargadas se reproducen desde el archivo, sin buscar la fuente.
+        List<Song> list = preferDownloaded(original);
         Song selected = list.get(index);
         if ("missing".equals(selected.source)) {
             cancelSequence();
@@ -1538,6 +1669,41 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
         if (selected.needsMetadataEnrichment()) {
             metadataRepository.enrichSongPriority(selected, this::onSongEnriched);
         }
+    }
+
+    /** Copia de la lista en la que cada canción online ya descargada pasa a ser su archivo. */
+    @NonNull
+    private List<Song> preferDownloaded(@NonNull List<Song> list) {
+        List<Song> out = new ArrayList<>(list.size());
+        for (Song s : list) {
+            Song d = s.isOnline() ? downloadedCopy(s) : null;
+            out.add(d != null ? d : s);
+        }
+        return out;
+    }
+
+    /**
+     * La descarga de esa canción online: la de la biblioteca (álbum "directo-zfy") si ya está
+     * indexada; si no, el archivo directamente. {@code null} si no está descargada.
+     */
+    @Nullable
+    private Song downloadedCopy(@NonNull Song s) {
+        if (!isDownloaded(s.title, s.artist)) return null;
+        String[] clean = DownloadHelper.splitTitle(s.title, s.artist);
+        for (Song l : allSongs) {
+            if (l.isOnline() || !DownloadHelper.DIR_NAME.equalsIgnoreCase(l.album)) continue;
+            boolean title = l.title.equalsIgnoreCase(s.title) || l.title.equalsIgnoreCase(clean[0]);
+            boolean artist = l.artist.equalsIgnoreCase(s.artist) || l.artist.equalsIgnoreCase(clean[1]);
+            if (title && artist) return l;
+        }
+        for (String name : downloadNames(s.title, s.artist)) {
+            File f = DownloadHelper.findExisting(name);
+            if (f != null) {
+                return new Song(f.getAbsolutePath().hashCode(), s.title, s.artist, DownloadHelper.DIR_NAME,
+                        s.durationMs, Uri.fromFile(f), "local", s.artworkUrl);
+            }
+        }
+        return null;
     }
 
     /** Cuando la canción actual es la última de la cola, añade las siguientes de la secuencia. */
@@ -1586,6 +1752,295 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
             });
         } catch (RejectedExecutionException ignored) {
             seqExtracting = false;
+        }
+    }
+
+    // ---- Menú Local | Remoto (biblioteca de la cuenta de Spotify) ----
+
+    private static boolean isRemoteMode(int m) {
+        return m == MODE_REMOTE_FAVORITES || m == MODE_REMOTE_PLAYLISTS || m == MODE_REMOTE_HISTORY;
+    }
+
+    @NonNull
+    private View navButtonFor(int m) {
+        switch (m) {
+            case MODE_PLAYLISTS: return playlistsButton;
+            case MODE_ONLINE: return onlineButton;
+            case MODE_FAVORITES: return favoritesButton;
+            case MODE_HISTORY: return historyButton;
+            case MODE_REMOTE_FAVORITES: return remoteFavoritesButton;
+            case MODE_REMOTE_PLAYLISTS: return remotePlaylistsButton;
+            case MODE_REMOTE_HISTORY: return remoteHistoryButton;
+            default: return songsButton;
+        }
+    }
+
+    /** Muestra las secciones del lado elegido; Remoto solo existe con lo online activado. */
+    private void applyNavSide() {
+        if (navSideTabs == null) return;
+        boolean online = appSettings.isOnlineSearchEnabled();
+        boolean remote = online && remoteSide;
+        navSideTabs.setVisibility(online ? View.VISIBLE : View.GONE);
+        sectionLibraryLabel.setVisibility(online ? View.GONE : View.VISIBLE);
+        navLocalTab.setSelected(!remote);
+        navRemoteTab.setSelected(remote);
+        int local = remote ? View.GONE : View.VISIBLE;
+        int rem = remote ? View.VISIBLE : View.GONE;
+        songsButton.setVisibility(local);
+        favoritesButton.setVisibility(local);
+        playlistsButton.setVisibility(local);
+        historyButton.setVisibility(local);
+        onlineButton.setVisibility(rem);
+        remoteFavoritesButton.setVisibility(rem);
+        remotePlaylistsButton.setVisibility(rem);
+        remoteHistoryButton.setVisibility(rem);
+        // Otra cuenta (o sesión cerrada): la caché remota ya no vale.
+        String user = com.directozfy.spotify.SpotifySessionManager.getInstance(this).getCurrentUsername();
+        if (!Objects.equals(user, remoteCacheUser)) {
+            remoteSaved = null;
+            remoteRecent = null;
+            remotePlaylists = null;
+            remoteCacheUser = user;
+        }
+        updateNavCounts();
+        updateNavFocusEdges();
+    }
+
+    private void switchNavSide(boolean remote) {
+        switchNavSide(remote, true);
+    }
+
+    /** @param moveFocus {@code false} si el foco debe quedarse en la pestaña (cambio al enfocar). */
+    private void switchNavSide(boolean remote, boolean moveFocus) {
+        remoteSide = remote;
+        applyNavSide();
+        if (remote) {
+            showOnlineSearch();
+            if (moveFocus) onlineButton.requestFocus();
+        } else {
+            showSongs();
+            if (moveFocus) songsButton.requestFocus();
+        }
+    }
+
+    private interface RemoteFetch<T> {
+        T fetch() throws Exception;
+    }
+
+    /** Carga algo de la cuenta en segundo plano; solo se pinta si sigue siendo la petición vigente. */
+    private <T> void fetchRemote(int forMode, @NonNull RemoteFetch<T> fetch, @NonNull Consumer<T> onResult) {
+        if (!com.directozfy.spotify.SpotifySessionManager.getInstance(this).hasStoredCredentials()) {
+            showRemoteMessage(getString(R.string.remote_login_required));
+            return;
+        }
+        setLoading(true, getString(R.string.remote_loading));
+        final int gen = remoteGeneration.incrementAndGet();
+        try {
+            remoteExecutor.execute(() -> {
+                try {
+                    T result = fetch.fetch();
+                    runOnUiThread(() -> {
+                        if (isFinishing() || isDestroyed()) return;
+                        onResult.accept(result);
+                        if (gen == remoteGeneration.get() && mode == forMode) setLoading(false, null);
+                    });
+                } catch (Exception e) {
+                    android.util.Log.w("MainActivity", "Biblioteca remota", e);
+                    runOnUiThread(() -> {
+                        if (isFinishing() || isDestroyed() || gen != remoteGeneration.get() || mode != forMode) return;
+                        showRemoteMessage(getString(R.string.remote_error, errorText(e)));
+                    });
+                }
+            });
+        } catch (RejectedExecutionException ignored) {
+            setLoading(false, null);
+        }
+    }
+
+    private void showRemoteMessage(@NonNull String message) {
+        setLoading(false, null);
+        shownSongs = new ArrayList<>();
+        parkFocusBeforeHidingList();
+        listView.setVisibility(View.GONE);
+        statusText.setVisibility(View.VISIBLE);
+        statusText.setText(message);
+        countText.setText("");
+    }
+
+    @NonNull
+    private List<Song> songsOf(@NonNull List<OnlineTrack> tracks) {
+        List<Song> out = new ArrayList<>();
+        for (OnlineTrack t : tracks) {
+            out.add(onlineSavedSong(t.pageUrl, t.title, t.artistOrChannel, t.providerName,
+                    t.durationMs, t.thumbnailUrl));
+        }
+        return out;
+    }
+
+    /** Lista de canciones de Spotify con el filtro de la sección. */
+    private void renderRemoteSongs(int m, @NonNull List<Song> all, int emptyRes, @Nullable String note) {
+        String q = sectionQuery[m].toLowerCase(Locale.ROOT);
+        List<Song> out = new ArrayList<>();
+        for (Song s : all) if (matchesQuery(q, s.title, s.artist)) out.add(s);
+        String count = countLabel(out.size(), R.string.count_one_song, R.string.songs_count_only);
+        if (note != null && !out.isEmpty()) count = count + "  ·  " + note;
+        if (out.isEmpty() && !all.isEmpty()) {
+            showRemoteMessage(getString(R.string.online_search_empty, sectionQuery[m]));
+            return;
+        }
+        showSongList(out, count, emptyRes, false);
+    }
+
+    private void showRemoteFavorites() {
+        enterMode(MODE_REMOTE_FAVORITES);
+        if (remoteSaved != null) {
+            renderRemoteSongs(MODE_REMOTE_FAVORITES, remoteSaved, R.string.remote_favorites_empty, null);
+            return;
+        }
+        fetchRemote(MODE_REMOTE_FAVORITES, () -> songsOf(spotifyLibrary.getSavedTracks()), list -> {
+            remoteSaved = list;
+            updateNavCounts();
+            if (mode == MODE_REMOTE_FAVORITES) {
+                renderRemoteSongs(MODE_REMOTE_FAVORITES, list, R.string.remote_favorites_empty, null);
+            }
+        });
+    }
+
+    private void showRemoteHistory() {
+        enterMode(MODE_REMOTE_HISTORY);
+        if (remoteRecent != null) {
+            renderRemoteSongs(MODE_REMOTE_HISTORY, remoteRecent, R.string.remote_history_empty,
+                    getString(R.string.remote_history_hint));
+            return;
+        }
+        fetchRemote(MODE_REMOTE_HISTORY, () -> songsOf(spotifyLibrary.getRecentTracks()), list -> {
+            remoteRecent = list;
+            updateNavCounts();
+            if (mode == MODE_REMOTE_HISTORY) {
+                renderRemoteSongs(MODE_REMOTE_HISTORY, list, R.string.remote_history_empty,
+                        getString(R.string.remote_history_hint));
+            }
+        });
+    }
+
+    private void showRemotePlaylists() {
+        enterMode(MODE_REMOTE_PLAYLISTS);
+        if (remotePlaylists != null) {
+            renderRemotePlaylists();
+            return;
+        }
+        fetchRemote(MODE_REMOTE_PLAYLISTS, () -> {
+            List<PlaylistManager.Playlist> out = new ArrayList<>();
+            for (com.directozfy.spotify.SpotifyLibrary.RemotePlaylist rp : spotifyLibrary.getPlaylists()) {
+                out.add(PlaylistManager.Playlist.remote(rp.uri, rp.name, rp.length, rp.imageUrl));
+            }
+            return out;
+        }, list -> {
+            remotePlaylists = list;
+            updateNavCounts();
+            if (mode == MODE_REMOTE_PLAYLISTS && openRemotePlaylistUri == null) renderRemotePlaylists();
+        });
+    }
+
+    private void renderRemotePlaylists() {
+        setLoading(false, null);
+        List<PlaylistManager.Playlist> all = remotePlaylists != null ? remotePlaylists : new ArrayList<>();
+        String q = sectionQuery[MODE_REMOTE_PLAYLISTS].toLowerCase(Locale.ROOT);
+        List<PlaylistManager.Playlist> list = new ArrayList<>();
+        for (PlaylistManager.Playlist p : all) if (matchesQuery(q, p.name)) list.add(p);
+        countText.setText(countLabel(list.size(), R.string.count_one_playlist, R.string.playlists_count));
+        if (list.isEmpty()) {
+            showRemoteMessage(q.isEmpty() ? getString(R.string.remote_playlists_empty)
+                    : getString(R.string.online_search_empty, sectionQuery[MODE_REMOTE_PLAYLISTS]));
+            return;
+        }
+        swapAdapter(playlistAdapter);
+        playlistAdapter.setPlaylists(list);
+        statusText.setVisibility(View.GONE);
+        listView.setVisibility(View.VISIBLE);
+    }
+
+    @Nullable
+    private PlaylistManager.Playlist findRemotePlaylist(@Nullable String uri) {
+        if (uri == null || remotePlaylists == null) return null;
+        for (PlaylistManager.Playlist p : remotePlaylists) if (p.id.equals(uri)) return p;
+        return null;
+    }
+
+    /** Carga (una vez) las canciones de una playlist remota y luego ejecuta {@code then}. */
+    private void loadRemotePlaylist(@NonNull PlaylistManager.Playlist p, @NonNull Runnable then) {
+        if (!p.entries.isEmpty()) {
+            then.run();
+            return;
+        }
+        int forMode = mode;
+        fetchRemote(forMode, () -> spotifyLibrary.getPlaylistTracks(p.id), tracks -> {
+            p.entries.clear();
+            for (OnlineTrack t : tracks) p.entries.add(entryOf(t));
+            p.remoteLength = p.entries.size();
+            if (mode == MODE_REMOTE_PLAYLISTS && openRemotePlaylistUri == null) renderRemotePlaylists();
+            then.run();
+        });
+    }
+
+    private void openRemotePlaylist(@NonNull PlaylistManager.Playlist p, boolean focusFirst) {
+        if (mode != MODE_REMOTE_PLAYLISTS) enterMode(MODE_REMOTE_PLAYLISTS);
+        openRemotePlaylistUri = p.id;
+        selectNav();
+        backButton.setVisibility(View.VISIBLE);
+        backButton.setText(p.name);
+        sectionTitle.setVisibility(View.GONE);
+        loadRemotePlaylist(p, () -> {
+            if (mode != MODE_REMOTE_PLAYLISTS || !p.id.equals(openRemotePlaylistUri)) return;
+            String q = sectionQuery[MODE_REMOTE_PLAYLISTS].toLowerCase(Locale.ROOT);
+            List<Song> songs = new ArrayList<>();
+            for (Song s : playlistSongs(p)) if (matchesQuery(q, s.title, s.artist)) songs.add(s);
+            showSongList(songs, countLabel(songs.size(), R.string.count_one_song, R.string.playlist_songs_count),
+                    R.string.playlist_empty, focusFirst);
+        });
+    }
+
+    /** ⋮ de una playlist de Spotify: reproducir o copiarla como playlist local. */
+    private void showRemotePlaylistMenu(@NonNull PlaylistManager.Playlist p) {
+        List<String> items = java.util.Arrays.asList(getString(R.string.play),
+                getString(R.string.playlist_copy_to_local));
+        com.directozfy.ui.Modals.options(this, p.name, items, which -> {
+            if (which == 0) {
+                loadRemotePlaylist(p, () -> playPlaylist(p));
+                return;
+            }
+            loadRemotePlaylist(p, () -> {
+                PlaylistManager.Playlist created = playlistManager.upsertFromRemote(p);
+                updateNavCounts();
+                Notice.makeText(this, getString(R.string.playlist_copied_local, created.name, p.entries.size()),
+                        Toast.LENGTH_LONG).show();
+            });
+        });
+    }
+
+    /** "Recargar desde Spotify" (el botón de actualizar, en las secciones remotas). */
+    private void reloadRemote() {
+        switch (mode) {
+            case MODE_REMOTE_FAVORITES:
+                remoteSaved = null;
+                showRemoteFavorites();
+                break;
+            case MODE_REMOTE_HISTORY:
+                remoteRecent = null;
+                showRemoteHistory();
+                break;
+            case MODE_REMOTE_PLAYLISTS:
+                PlaylistManager.Playlist open = findRemotePlaylist(openRemotePlaylistUri);
+                if (open != null) {
+                    open.entries.clear();
+                    openRemotePlaylist(open, false);
+                } else {
+                    remotePlaylists = null;
+                    showRemotePlaylists();
+                }
+                break;
+            default:
+                break;
         }
     }
 
@@ -1961,10 +2416,16 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
     }
 
     private void showPlaylistMenu(@NonNull PlaylistManager.Playlist p) {
-        List<String> items = java.util.Arrays.asList(getString(R.string.playlist_rename),
-                getString(R.string.playlist_delete));
+        List<String> items = new ArrayList<>(java.util.Arrays.asList(getString(R.string.playlist_rename),
+                getString(R.string.playlist_delete)));
+        // Copiar a Spotify: solo con lo online activo, sesión guardada y algo que copiar.
+        final boolean canCopy = appSettings.isOnlineSearchEnabled() && !p.entries.isEmpty()
+                && com.directozfy.spotify.SpotifySessionManager.getInstance(this).hasStoredCredentials();
+        if (canCopy) items.add(getString(R.string.playlist_copy_to_spotify));
         com.directozfy.ui.Modals.options(this, p.name, items, which -> {
-            if (which == 0) {
+            if (which == 2 && canCopy) {
+                copyPlaylistToSpotify(p);
+            } else if (which == 0) {
                 promptPlaylistName(p.name, name -> {
                     playlistManager.rename(p.id, name);
                     showPlaylists();
@@ -1979,6 +2440,74 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
                         });
             }
         });
+    }
+
+    /**
+     * Crea en la cuenta de Spotify una copia privada de la playlist local. Las canciones de Spotify
+     * pasan tal cual; las demás se buscan ("artista título", primer resultado) al ritmo de
+     * {@link com.directozfy.online.SearchThrottle}. Las que no se encuentran se omiten y se avisa.
+     */
+    private void copyPlaylistToSpotify(@NonNull PlaylistManager.Playlist p) {
+        final List<FavoritesManager.Entry> entries = new ArrayList<>(p.entries);
+        final String name = p.name;
+        int toSearch = 0;
+        for (FavoritesManager.Entry e : entries) if (!e.key.startsWith("spotify:track:")) toSearch++;
+        final long perSearch = com.directozfy.online.SearchThrottle.MIN_INTERVAL_MS;
+        Notice.makeText(this, getString(R.string.playlist_copy_spotify_started, name, toSearch,
+                (int) (toSearch * perSearch / 1000L)), Toast.LENGTH_LONG).show();
+        try {
+            remoteExecutor.execute(() -> {
+                String message;
+                try {
+                    com.directozfy.spotify.SpotifySearchProvider search =
+                            new com.directozfy.spotify.SpotifySearchProvider(getApplicationContext());
+                    com.directozfy.online.SearchThrottle throttle = com.directozfy.online.SearchThrottle.get();
+                    List<String> uris = new ArrayList<>();
+                    int missing = 0;
+                    for (FavoritesManager.Entry e : entries) {
+                        if (e.key.startsWith("spotify:track:")) {
+                            uris.add(e.key);
+                            continue;
+                        }
+                        long wait = throttle.waitMs();
+                        if (wait > com.directozfy.online.SearchThrottle.MAX_AUTO_WAIT_MS) {
+                            throw new java.io.IOException(getString(R.string.online_search_limited));
+                        }
+                        if (wait > 0) Thread.sleep(wait);
+                        throttle.onRequest();
+                        String query = (e.artist + " " + e.title).trim();
+                        List<OnlineTrack> found = query.isEmpty() ? new ArrayList<>() : search.search(query, 0);
+                        if (!found.isEmpty() && found.get(0).pageUrl.startsWith("spotify:track:")) {
+                            uris.add(found.get(0).pageUrl);
+                        } else {
+                            missing++;
+                        }
+                    }
+                    if (uris.isEmpty()) {
+                        message = getString(R.string.playlist_copy_spotify_none, name);
+                    } else {
+                        spotifyLibrary.createPlaylist(name, uris);
+                        remotePlaylists = null; // la lista remota se vuelve a pedir
+                        message = missing == 0
+                                ? getString(R.string.playlist_copied_spotify, name, uris.size())
+                                : getString(R.string.playlist_copied_spotify_missing, name, uris.size(), missing);
+                    }
+                } catch (InterruptedException ie) {
+                    Thread.currentThread().interrupt();
+                    return;
+                } catch (Exception ex) {
+                    android.util.Log.w("MainActivity", "Copiar a Spotify", ex);
+                    message = getString(R.string.playlist_copy_spotify_error, errorText(ex));
+                }
+                final String msg = message;
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    Notice.makeText(this, msg, Toast.LENGTH_LONG).show();
+                });
+            });
+        } catch (RejectedExecutionException ignored) {
+            // La actividad se está cerrando.
+        }
     }
 
     /** Elige (o crea) una playlist y añade la entrada. "Nueva playlist" va abajo a la izquierda. */
@@ -2057,7 +2586,8 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
 
     /** Icono de descarga: verde si ya está descargada, acento si está en curso. */
     private void paintDownloadIcon(@NonNull ImageButton b, boolean downloaded, boolean active) {
-        b.setImageResource(R.drawable.ic_download);
+        // Descargada: check verde (no la flecha de descarga en verde, que parecía un botón).
+        b.setImageResource(downloaded ? R.drawable.ic_mdi_check : R.drawable.ic_download);
         if (downloaded) b.setImageTintList(android.content.res.ColorStateList.valueOf(
                 ContextCompat.getColor(this, R.color.downloaded)));
         else if (active) b.setImageTintList(android.content.res.ColorStateList.valueOf(
@@ -2176,8 +2706,21 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
      * muestra si ya está completa (como indicador).
      */
     private void bindPlaylistDownload(@NonNull PlaylistManager.Playlist p, @NonNull ImageButton b) {
+        // Playlist de Spotify sin abrir: se juzga por su copia local (si ya se descargó antes);
+        // si no la hay, ⬇ sin marcar (al pulsarlo se cargan sus canciones y se descargan).
+        PlaylistManager.Playlist judged = p;
+        if (p.isRemote() && p.entries.isEmpty()) {
+            PlaylistManager.Playlist copy = playlistManager.findCopyOf(p);
+            if (copy == null || copy.entries.isEmpty()) {
+                boolean show = downloadsAvailable();
+                b.setVisibility(show ? View.VISIBLE : View.GONE);
+                if (show) paintDownloadIcon(b, false, false);
+                return;
+            }
+            judged = copy;
+        }
         boolean all = true, active = false;
-        for (Song s : playlistSongs(p)) {
+        for (Song s : playlistSongs(judged)) {
             if (!s.isOnline()) continue;
             if (DownloadHelper.isActive(s.favoriteKey())) active = true;
             if (!isDownloaded(s.title, s.artist)) all = false;
@@ -2189,6 +2732,23 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
 
     /** Descarga las canciones online de la playlist que aún no están descargadas. */
     private void downloadPlaylist(@NonNull PlaylistManager.Playlist p, @NonNull ImageButton b) {
+        if (p.isRemote()) {
+            // Playlist de Spotify: se cargan sus canciones, se guarda (o actualiza) su copia en
+            // Playlists locales y se descargan las que falten.
+            if (!downloadsAvailable()) return;
+            loadRemotePlaylist(p, () -> {
+                PlaylistManager.Playlist local = playlistManager.upsertFromRemote(p);
+                updateNavCounts();
+                Notice.makeText(this, getString(R.string.playlist_saved_local, local.name),
+                        Toast.LENGTH_SHORT).show();
+                downloadPlaylistSongs(p, b);
+            });
+            return;
+        }
+        downloadPlaylistSongs(p, b);
+    }
+
+    private void downloadPlaylistSongs(@NonNull PlaylistManager.Playlist p, @NonNull ImageButton b) {
         List<OnlineTrack> pending = new ArrayList<>();
         for (Song s : playlistSongs(p)) {
             if (!s.isOnline() || isDownloaded(s.title, s.artist) || DownloadHelper.isActive(s.favoriteKey())) continue;
@@ -2208,7 +2768,8 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
 
     /** ▶ de la playlist: la reproduce desde la primera canción y abre el reproductor. */
     private void playPlaylist(@NonNull PlaylistManager.Playlist p) {
-        List<Song> songs = playlistSongs(p);
+        // Ya con las descargas en lugar de las online: la clave que se espera es la que sonará.
+        List<Song> songs = preferDownloaded(playlistSongs(p));
         if (songs.isEmpty()) {
             Notice.makeText(this, R.string.playlist_empty, Toast.LENGTH_SHORT).show();
             return;
@@ -2940,7 +3501,8 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
 
     /**
      * Gestor: solo las descargas en curso, con su progreso (se actualiza solo). Cada una lleva a
-     * la derecha pausar/reanudar y cancelar. El modal se ajusta al contenido; el foco empieza en
+     * la derecha pausar/reanudar y cancelar. Ancho fijo (no depende del largo de los títulos,
+     * que se cortan con "…" y se desplazan al enfocar la fila); el foco empieza en
      * "cancelar" del primer elemento (o en Cerrar si no hay ninguna).
      */
     private void showDownloadManager() {
@@ -2954,8 +3516,10 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
         col.addView(empty);
         android.widget.ScrollView sv = new android.widget.ScrollView(this);
         sv.setVerticalScrollBarEnabled(false);
-        sv.addView(col);
-        frame.body().addView(sv);
+        sv.addView(col, new android.widget.FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        frame.body().addView(sv, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         Button close = frame.addEnd(getString(R.string.close));
         close.setOnClickListener(v -> frame.dismiss());
         java.util.Map<String, View> rows = new java.util.LinkedHashMap<>();
@@ -3002,11 +3566,14 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
         frame.onDismiss(() -> handler.removeCallbacks(refresh));
         // Primero mostrar y después llenar: refresh() no hace nada con el modal aún cerrado
         // (antes se llamaba antes de show() y el gestor salía siempre vacío).
-        frame.show(0);
+        frame.show(DOWNLOAD_MANAGER_WIDTH_DP);
         refresh.run();
         View firstCancel = col.findViewWithTag("cancel");
         frame.focus(firstCancel != null ? firstCancel : close);
     }
+
+    /** Ancho fijo del gestor de descargas. */
+    private static final int DOWNLOAD_MANAGER_WIDTH_DP = 560;
 
     /** Fila del gestor: título · estado, y a la derecha ⏸/▶ y ✕ (cuadrados, como en las listas). */
     @NonNull
@@ -3015,7 +3582,7 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
         LinearLayout row = new LinearLayout(this);
         row.setGravity(android.view.Gravity.CENTER_VERTICAL);
         LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         rlp.bottomMargin = frame.dp(4);
         row.setLayoutParams(rlp);
         LinearLayout info = new LinearLayout(this);
@@ -3026,12 +3593,11 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
         TextView title = frame.text(a.title, 15, R.color.text);
         title.setSingleLine(true);
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        title.setMaxWidth(frame.dp(300));
         TextView state = frame.text("", 13, R.color.text2);
         state.setTag("state");
         info.addView(title);
         info.addView(state);
-        row.addView(info, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, h));
+        row.addView(info, new LinearLayout.LayoutParams(0, h, 1f));
         ImageButton pause = squareButton(R.drawable.ic_pause, R.string.download_pause);
         pause.setTag("pause");
         pause.setOnClickListener(v -> {
@@ -3437,6 +4003,7 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
         // Commons). Siempre en lo online; en lo local solo si está activada en Configuración. Mismo artista = sigue la misma secuencia.
         com.directozfy.ui.DynamicCoverView dynamic = view.findViewById(R.id.player_dynamic);
         playerDynamic = dynamic;
+        dynamic.setPeekUnderlay(appSettings.isDynamicCoverPeek());
         // Logo abajo a la derecha (como la pantalla del temporizador): aparece si la música
         // terminó y pasan 15 s más sin tocar nada.
         ImageView afk = new ImageView(this);
@@ -3465,7 +4032,9 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
             String who = "";
             // Solo con la carátula a pantalla completa; si no, se ve la carátula reducida.
             if (cur != null && fullArt) {
-                boolean allowed = cur.isOnline() ? appSettings.isOnlineSearchEnabled()
+                // Las descargas de Spotify (álbum "directo-zfy" en MediaStore) siguen la regla online.
+                boolean downloadedFile = !cur.isOnline() && "directo-zfy".equalsIgnoreCase(cur.album);
+                boolean allowed = cur.isOnline() || downloadedFile ? appSettings.isOnlineSearchEnabled()
                         : appSettings.isDynamicCoverLocal();
                 if (allowed) {
                     who = cur.isOnline() ? Song.splitOnline(cur.title,
@@ -4040,6 +4609,9 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
             case MODE_ONLINE: return onlineButton;
             case MODE_FAVORITES: return favoritesButton;
             case MODE_HISTORY: return historyButton;
+            case MODE_REMOTE_FAVORITES: return remoteFavoritesButton;
+            case MODE_REMOTE_PLAYLISTS: return remotePlaylistsButton;
+            case MODE_REMOTE_HISTORY: return remoteHistoryButton;
             default: return songsButton;
         }
     }
@@ -4055,6 +4627,7 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         int k = event.getKeyCode();
+        if (event.getAction() == KeyEvent.ACTION_DOWN) lastNavKeyAt = android.os.SystemClock.uptimeMillis();
         if (sleepBlackout != null) {
             // Cualquier tecla "enciende": quita la pantalla negra (sin hacer nada más).
             if (event.getAction() == KeyEvent.ACTION_UP) hideSleepBlackout();
@@ -4182,6 +4755,11 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
             if (f != null && f.getParent() != listView && isInside(f, listView)) {
                 return super.dispatchKeyEvent(event);
             }
+            // ◀ en Remoto: a Local (las pestañas Local | Remoto van lado a lado).
+            if (f == navRemoteTab) {
+                navLocalTab.requestFocus();
+                return true;
+            }
             // ◀ desde el menú lateral: a la tarjeta del reproductor (si hay algo sonando).
             if (f != null && (isNavButton(f) || f == usbButton) && nowPlayingBoxView != null
                     && nowPlayingBoxView.getVisibility() == View.VISIBLE) {
@@ -4193,8 +4771,14 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
                 View nav = currentNavButton();
                 boolean toCard = (next == nowPlayingBoxView || next == playPauseButton)
                         && f != nowPlayingBoxView && f != playPauseButton;
+                // Desde el contenido, ◀ nunca cae en Local | Remoto: va a la sección actual.
+                if ((next == navLocalTab || next == navRemoteTab) && !isNavButton(f)) {
+                    nav.requestFocus();
+                    return true;
+                }
                 if (((next == songsButton || next == playlistsButton || next == onlineButton
-                        || next == favoritesButton || next == historyButton) && next != nav
+                        || next == favoritesButton || next == historyButton || next == remoteFavoritesButton
+                        || next == remotePlaylistsButton || next == remoteHistoryButton) && next != nav
                         && !isNavButton(f)) || toCard) {
                     nav.requestFocus();
                     return true;
@@ -4223,7 +4807,9 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
 
     private boolean isNavButton(@NonNull View v) {
         return v == songsButton || v == playlistsButton || v == onlineButton
-                || v == favoritesButton || v == historyButton || v == usbButton;
+                || v == favoritesButton || v == historyButton || v == usbButton
+                || v == remoteFavoritesButton || v == remotePlaylistsButton || v == remoteHistoryButton
+                || v == navLocalTab || v == navRemoteTab;
     }
 
     @Override
@@ -4264,6 +4850,20 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
             if (mode == MODE_PLAYLISTS && openPlaylistId != null) {
                 showPlaylists();
                 playlistsButton.requestFocus();
+                return true;
+            }
+            if (mode == MODE_REMOTE_PLAYLISTS && openRemotePlaylistUri != null) {
+                showRemotePlaylists();
+                remotePlaylistsButton.requestFocus();
+                return true;
+            }
+            if (isRemoteMode(mode)) {
+                showOnlineSearch();
+                onlineButton.requestFocus();
+                return true;
+            }
+            if (mode == MODE_ONLINE && remoteSide) {
+                switchNavSide(false);
                 return true;
             }
             if (mode != MODE_SONGS) {

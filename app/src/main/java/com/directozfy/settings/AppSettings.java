@@ -153,6 +153,20 @@ public class AppSettings {
         prefs.edit().putBoolean(KEY_DYNAMIC_COVER_LOCAL, enabled).apply();
     }
 
+    private static final String KEY_DYNAMIC_COVER_PEEK = "pref_dynamic_cover_peek";
+
+    /**
+     * Portada dinámica: dejar ver la carátula durante el fundido entre dos fotos (efecto de
+     * transparencia). Por defecto no: la foto que sale sigue opaca hasta que entra la nueva.
+     */
+    public boolean isDynamicCoverPeek() {
+        return prefs.getBoolean(KEY_DYNAMIC_COVER_PEEK, false);
+    }
+
+    public void setDynamicCoverPeek(boolean enabled) {
+        prefs.edit().putBoolean(KEY_DYNAMIC_COVER_PEEK, enabled).apply();
+    }
+
     /** Escala de la interfaz: 0,8 pequeño, 1 normal, 1,2 grande. */
     public float getHudScale() {
         float v = prefs.getFloat(KEY_HUD_SCALE, 1f);

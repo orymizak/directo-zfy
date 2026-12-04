@@ -68,7 +68,6 @@
     <string name="about_license">Free software released under the GPL-3.0 license.</string>
     <string name="about_credits_title">Credits</string>
     <string name="about_credits_body">• librespot-java — Apache-2.0 (librespot-org / gianlu)\n• Zotify (authentication model) — zlib (Copyright (c) 2026 Zotify Contributors)\n• Media3 / ExoPlayer — Apache-2.0 (Google)\n• OkHttp — Apache-2.0 (Square)\n• AndroidX &amp; Security Crypto — Apache-2.0 (Google)\n• ZXing — Apache-2.0 (ZXing Authors)\n• Open Sans — Apache-2.0 (Steve Matteson)\n• WindowsIcons / Modern UI Icons — CC BY 3.0 (Templarian)\n• Material Design Icons — Apache-2.0 (Templarian / Pictogrammers)\n• Metadata and covers: librespot-java\n• Artist photos (Dynamic cover): Wikimedia Commons and Wikidata; each photo by its author, under its own license (below)</string>
-    <string name="about_support_title">Support the creators</string>
     <string name="about_qr_repo">Directo Zfy repository</string>
     <string name="about_disclaimer">Music interface for Android TV with Zotify integration. Independent project, not associated with any external entity, organization, company or service.</string>
     <string name="about_close">Close</string>
@@ -162,7 +161,6 @@
     <string name="hud_large">Large (1.2×)</string>
     <string name="about_tab_info">Information</string>
     <string name="about_tab_credits">Credits</string>
-    <string name="about_tab_links">Links</string>
     <string name="delete_song_title">Delete song</string>
     <string name="delete_song_message">Delete “%1$s” from the device?</string>
     <string name="delete_confirm">Delete</string>
@@ -253,6 +251,8 @@
     <string name="playlists_empty">No playlists yet.\nUse “＋ New playlist”, at the top, to create one.</string>
     <string name="settings_dynamic_cover_title">Offline dynamic cover</string>
     <string name="settings_dynamic_cover_desc">With full-screen cover art, online music shows artist photos (Wikimedia Commons), changing with a gentle motion. Turn this on to use it with your local music too; photos are downloaded, not saved to the library.</string>
+    <string name="settings_dynamic_peek_title">Cover art between photos</string>
+    <string name="settings_dynamic_peek_desc">In the dynamic cover, lets the cover art show through while one artist photo fades into the next.</string>
     <string name="settings_tab_player">Player</string>
     <string name="settings_hint_tab_player">Transition between songs, full-screen cover art and dynamic cover.</string>
     <string name="settings_crossfade_title">Smooth transition</string>
@@ -338,6 +338,7 @@
     <string name="update_error_install">Could not install the update: %1$s</string>
     <string name="online_playback_free">This is a free account: it can only search. Playing and downloading need a Premium account the service authorizes.</string>
     <string name="online_playback_blocked">The service does not deliver audio to this account (it happens to many recent accounts, even Premium ones). Search still works.</string>
+    <string name="online_session_unavailable">Could not reconnect to Spotify. Check the network or sign in again in Settings › Advanced.</string>
     <string name="online_playback_short">search only</string>
     <string name="settings_spotify_checking">%1$s · checking whether it can play…</string>
     <string name="settings_spotify_allowed">%1$s · can play and download</string>
@@ -348,4 +349,23 @@
     <string name="login_playback_free">Signed in as %1$s. This is a free account: you can only search. Spotify delivers audio only to Premium accounts, and not to all of them.</string>
     <string name="login_playback_blocked">Signed in as %1$s. Spotify does not deliver audio to this account (it happens to many recent accounts, even Premium ones): you can only search.</string>
     <string name="login_playback_unknown">Signed in as %1$s. Could not check whether it can play; you will know when you play a song.</string>
+    <string name="nav_local">Local</string>
+    <string name="nav_remote">Remote</string>
+    <string name="remote_login_required">Sign in under Settings › Advanced to see your Spotify library.</string>
+    <string name="remote_loading">Loading your Spotify library…</string>
+    <string name="remote_error">Could not load from Spotify: %1$s</string>
+    <string name="remote_favorites_empty">There are no songs in “Liked Songs”.</string>
+    <string name="remote_playlists_empty">Your account has no playlists.</string>
+    <string name="remote_history_empty">Spotify has no recent plays for this account.</string>
+    <string name="remote_history_hint">Last song of each album or playlist you played on Spotify</string>
+    <string name="remote_refresh">Reload from Spotify</string>
+    <string name="playlist_copy_to_local">Copy to local playlist</string>
+    <string name="playlist_copied_local">Copied to local playlist “%1$s” (%2$d songs)</string>
+    <string name="playlist_saved_local">Saved to local playlists: “%1$s”</string>
+    <string name="playlist_copy_to_spotify">Copy to Spotify</string>
+    <string name="playlist_copy_spotify_started">Copying “%1$s” to Spotify… (%2$d songs to look up, about %3$d s)</string>
+    <string name="playlist_copied_spotify">Created in your Spotify: “%1$s” (%2$d songs)</string>
+    <string name="playlist_copied_spotify_missing">Created in your Spotify: “%1$s” (%2$d songs; %3$d not found)</string>
+    <string name="playlist_copy_spotify_none">None of the songs in “%1$s” were found on Spotify; nothing was created.</string>
+    <string name="playlist_copy_spotify_error">Could not copy to Spotify: %1$s</string>
 </resources>

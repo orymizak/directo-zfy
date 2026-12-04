@@ -26,12 +26,9 @@ public final class SpotifySourceExtractor implements OnlineSourceExtractor {
     @NonNull
     @Override
     public ExtractedSource extract(@NonNull OnlineTrack track) throws Exception {
-        Session session = SpotifySessionManager.getInstance(appContext).getSession();
-        if (session == null || !session.isValid()) {
-            throw new IllegalStateException("Sesión de Spotify no conectada");
-        }
-
         SpotifySessionManager mgr = SpotifySessionManager.getInstance(appContext);
+        // Si la sesión se cayó, se intenta revivir antes de dar error.
+        Session session = mgr.requireSession(15_000L);
         String unavailable = mgr.playbackUnavailableMessage();
         if (unavailable != null) {
             throw new PlaybackUnavailableException(unavailable);

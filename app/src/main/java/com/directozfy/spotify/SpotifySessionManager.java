@@ -20,6 +20,7 @@ import java.net.ServerSocket;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import xyz.gianlu.librespot.ZeroconfServer;
 import xyz.gianlu.librespot.audio.AudioKeyManager;
@@ -120,6 +121,10 @@ public final class SpotifySessionManager {
     /** Generación del modo Connect: descarta callbacks de NSD de un intento anterior. */
     private volatile int zeroconfGeneration;
     private volatile Playback playback = Playback.UNKNOWN;
+    /** Hay un intento de revivir la sesión en curso (evita crear varias en paralelo). */
+    private final AtomicBoolean reviving = new AtomicBoolean(false);
+    /** Margen que se le da a la reconexión interna de librespot antes de crear otra sesión. */
+    private static final long LIBRESPOT_RECONNECT_GRACE_MS = 6_000L;
 
     private SpotifySessionManager(@NonNull Context context) {
         this.appContext = context.getApplicationContext();
@@ -293,6 +298,7 @@ public final class SpotifySessionManager {
      */
     public void reconnectQuietly(@Nullable Runnable onDone) {
         if (isConnected() || !hasStoredCredentials()) return;
+        if (reviving.get()) return;
         connectWithStoredCredentials(new AuthCallback() {
             @Override
             public void onSuccess(@NonNull String username) {
@@ -309,28 +315,101 @@ public final class SpotifySessionManager {
 
     public void connectWithStoredCredentials(@NonNull AuthCallback callback) {
         executor.execute(() -> {
-            if (isConnected()) {
-                String user = activeSession.username();
-                mainHandler.post(() -> callback.onSuccess(user));
-                return;
-            }
-            Authentication.LoginCredentials creds = credentialStore.loadCredentials();
-            if (creds == null) {
-                mainHandler.post(() -> callback.onError("No stored credentials"));
-                return;
-            }
             try {
-                notifyState(SessionState.CONNECTING, credentialStore.getSavedUsername());
-                Session s = createSession(creds);
-                onSessionAuthenticated(s);
+                Session s = connectStoredInternal();
                 mainHandler.post(() -> callback.onSuccess(s.username()));
             } catch (Exception e) {
-                Log.w(TAG, "Fallo al reconectar con credenciales guardadas", e);
-                notifyState(SessionState.DISCONNECTED, null);
                 String msg = SpotifyPkceAuth.describe(e);
                 mainHandler.post(() -> callback.onError(msg));
             }
         });
+    }
+
+    /**
+     * Crea una sesión nueva con las credenciales guardadas (en {@link #executor}). Si ya hay una
+     * válida, la devuelve. Si falla y la anterior sigue reconectando, se conserva.
+     */
+    @NonNull
+    private Session connectStoredInternal() throws Exception {
+        Session current = activeSession;
+        if (current != null && current.isValid()) return current;
+        Authentication.LoginCredentials creds = credentialStore.loadCredentials();
+        if (creds == null) throw new IOException("No stored credentials");
+        try {
+            notifyState(current != null ? SessionState.RECONNECTING : SessionState.CONNECTING,
+                    credentialStore.getSavedUsername());
+            Session s = createSession(creds);
+            onSessionAuthenticated(s);
+            return s;
+        } catch (Exception e) {
+            Log.w(TAG, "Fallo al conectar con credenciales guardadas", e);
+            Session still = activeSession;
+            if (still != null && still.reconnecting()) {
+                notifyState(SessionState.RECONNECTING, still.username());
+            } else {
+                notifyState(SessionState.DISCONNECTED, null);
+            }
+            throw e;
+        }
+    }
+
+    /**
+     * Devuelve una sesión válida y, si se cayó, intenta revivirla: primero espera a que librespot
+     * reconecte por su cuenta y, si no lo logra, abre una sesión nueva con las credenciales
+     * guardadas. Bloquea: no llamar desde el hilo principal.
+     *
+     * @throws IOException si no hay credenciales o no se pudo conectar dentro de {@code timeoutMs}
+     */
+    @NonNull
+    public Session requireSession(long timeoutMs) throws IOException {
+        long deadline = android.os.SystemClock.elapsedRealtime() + timeoutMs;
+        Session s = activeSession;
+        if (s != null && s.isValid()) return s;
+        if (!hasStoredCredentials() && s == null) {
+            throw new IOException(appContext.getString(com.directozfy.R.string.online_session_unavailable));
+        }
+        // 1) librespot ya está reconectando (red caída, TV en reposo): se le da un margen.
+        if (s != null && s.reconnecting()) {
+            Session ok = waitForValid(Math.min(deadline,
+                    android.os.SystemClock.elapsedRealtime() + LIBRESPOT_RECONNECT_GRACE_MS));
+            if (ok != null) return ok;
+        }
+        // 2) Sesión nueva con las credenciales guardadas (una sola a la vez).
+        if (hasStoredCredentials()) reviveAsync("bajo demanda");
+        Session ok = waitForValid(deadline);
+        if (ok != null) return ok;
+        throw new IOException(appContext.getString(com.directozfy.R.string.online_session_unavailable));
+    }
+
+    /** Lanza (si no hay otro en curso) un intento de sesión nueva con las credenciales guardadas. */
+    private void reviveAsync(@NonNull String why) {
+        if (!reviving.compareAndSet(false, true)) return;
+        Log.i(TAG, "Reviviendo la sesión de Spotify (" + why + ")");
+        executor.execute(() -> {
+            try {
+                connectStoredInternal();
+                Log.i(TAG, "Sesión de Spotify revivida");
+            } catch (Exception e) {
+                Log.w(TAG, "No se pudo revivir la sesión: " + SpotifyPkceAuth.describe(e));
+            } finally {
+                reviving.set(false);
+            }
+        });
+    }
+
+    @Nullable
+    private Session waitForValid(long deadline) {
+        while (true) {
+            Session s = activeSession;
+            if (s != null && s.isValid()) return s;
+            if (android.os.SystemClock.elapsedRealtime() >= deadline) return null;
+            try {
+                Thread.sleep(300);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return null;
+            }
+        }
     }
 
     // ---------------------------------------------------------------------------------------
@@ -593,8 +672,14 @@ public final class SpotifySessionManager {
         });
         session.addCloseListener(() -> {
             if (activeSession == session) {
+                // Cierre inesperado (no fue logout: este pone activeSession = null antes).
                 activeSession = null;
                 notifyState(SessionState.DISCONNECTED, null);
+                if (hasStoredCredentials()) {
+                    mainHandler.postDelayed(() -> {
+                        if (!isConnected()) reviveAsync("sesión cerrada");
+                    }, 3_000L);
+                }
             }
         });
         Authentication.APWelcome welcome = session.apWelcome();

@@ -79,6 +79,11 @@ public class Song {
      */
     @NonNull
     public static String[] splitOnline(@Nullable String rawTitle, @Nullable String channel) {
+        // Con artista conocido (Spotify siempre lo da) el título es el real: "Hey Brother -
+        // Extended Version" no es "artista - canción". Lo de abajo es para títulos sin artista.
+        if (channel != null && !channel.trim().isEmpty() && rawTitle != null && !rawTitle.trim().isEmpty()) {
+            return new String[]{rawTitle.trim(), channel.trim()};
+        }
         String ch = channel == null ? "" : channel.replaceAll("(?i)\\s*-\\s*topic$", "").trim();
         String t = NOISE.matcher(rawTitle == null ? "" : rawTitle).replaceAll("").trim();
         java.util.regex.Matcher m = DASH.matcher(t);

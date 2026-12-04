@@ -90,10 +90,7 @@ public final class SpotifySearchProvider implements OnlineSearchProvider {
         if (trimmed.isEmpty()) {
             return new ArrayList<>();
         }
-        Session session = SpotifySessionManager.getInstance(appContext).getSession();
-        if (session == null || !session.isValid()) {
-            throw new IllegalStateException("session not connected");
-        }
+        Session session = SpotifySessionManager.getInstance(appContext).requireSession(15_000L);
         try {
             List<OnlineTrack> out = searchPathfinder(session, trimmed, offset);
             Log.i(TAG, "Búsqueda: " + out.size() + " resultados (offset " + offset + ")");

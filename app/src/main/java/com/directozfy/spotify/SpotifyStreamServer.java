@@ -193,8 +193,10 @@ public final class SpotifyStreamServer {
             }
 
             TrackId trackId = TrackId.fromHex(hexId);
-            Session session = SpotifySessionManager.getInstance(appContext).getSession();
-            if (session == null || !session.isValid()) {
+            Session session;
+            try {
+                session = SpotifySessionManager.getInstance(appContext).requireSession(15_000L);
+            } catch (IOException e) {
                 sendError(s.getOutputStream(), 503, "Spotify Session Unavailable");
                 return;
             }
@@ -348,12 +350,27 @@ public final class SpotifyStreamServer {
             readTotal += n;
         }
         stream.seek(0);
+        // Los Ogg de Spotify empiezan con una página propia (BOS|EOS, 0xa7 bytes, metadatos de
+        // normalización) que no es Vorbis: librespot la salta, y ni Media3 ni MediaStore la
+        // entienden. El stream real empieza en la página cuyo primer paquete es "\x01vorbis".
+        int firstOgg = -1;
+        int vorbisAt = -1;
         for (int i = 0; i <= readTotal - 4; i++) {
-            if (probe[i] == 'O' && probe[i + 1] == 'g' && probe[i + 2] == 'g' && probe[i + 3] == 'S') {
-                return i;
+            if (probe[i] != 'O' || probe[i + 1] != 'g' || probe[i + 2] != 'g' || probe[i + 3] != 'S') {
+                continue;
+            }
+            if (firstOgg < 0) firstOgg = i;
+            if (i + 27 > readTotal) break;
+            int data = i + 27 + (probe[i + 26] & 0xff);
+            if (data + 7 <= readTotal && probe[data] == 0x01 && probe[data + 1] == 'v'
+                    && probe[data + 2] == 'o' && probe[data + 3] == 'r' && probe[data + 4] == 'b'
+                    && probe[data + 5] == 'i' && probe[data + 6] == 's') {
+                vorbisAt = i;
+                break;
             }
         }
-        return 0;
+        Log.i(TAG, "Probe OGG: size=" + stream.size() + " firstOgg=" + firstOgg + " vorbisAt=" + vorbisAt);
+        return vorbisAt >= 0 ? vorbisAt : Math.max(firstOgg, 0);
     }
 
     @Nullable

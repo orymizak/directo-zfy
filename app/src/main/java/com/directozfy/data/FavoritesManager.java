@@ -51,7 +51,7 @@ public final class FavoritesManager {
         }
 
         public boolean isOnline() {
-            return key.startsWith("http://") || key.startsWith("https://");
+            return key.startsWith("http://") || key.startsWith("https://") || key.startsWith("spotify:");
         }
 
         JSONObject toJson() throws JSONException {

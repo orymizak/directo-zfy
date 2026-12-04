@@ -68,7 +68,6 @@
     <string name="about_license">Software livre publicado sob a licença GPL-3.0.</string>
     <string name="about_credits_title">Créditos</string>
     <string name="about_credits_body">• librespot-java — Apache-2.0 (librespot-org / gianlu)\n• Zotify (modelo de autenticação) — zlib (Copyright (c) 2026 Zotify Contributors)\n• Media3 / ExoPlayer — Apache-2.0 (Google)\n• OkHttp — Apache-2.0 (Square)\n• AndroidX &amp; Security Crypto — Apache-2.0 (Google)\n• ZXing — Apache-2.0 (ZXing Authors)\n• Open Sans — Apache-2.0 (Steve Matteson)\n• WindowsIcons / Modern UI Icons — CC BY 3.0 (Templarian)\n• Material Design Icons — Apache-2.0 (Templarian / Pictogrammers)\n• Metadados e capas: librespot-java\n• Fotos do artista (Capa dinâmica): Wikimedia Commons e Wikidata; cada foto, do seu autor e com a sua licença (abaixo)</string>
-    <string name="about_support_title">Apoie os criadores</string>
     <string name="about_qr_repo">Repositório do Directo Zfy</string>
     <string name="about_disclaimer">Interface de música para Android TV com integração do Zotify. Projeto independente, não associado a nenhuma entidade, organização, empresa ou serviço externo.</string>
     <string name="about_close">Fechar</string>
@@ -162,7 +161,6 @@
     <string name="hud_large">Grande (1,2×)</string>
     <string name="about_tab_info">Informações</string>
     <string name="about_tab_credits">Créditos</string>
-    <string name="about_tab_links">Links</string>
     <string name="delete_song_title">Apagar música</string>
     <string name="delete_song_message">Apagar “%1$s” do dispositivo?</string>
     <string name="delete_confirm">Apagar</string>
@@ -253,6 +251,8 @@
     <string name="playlists_empty">Ainda não há playlists.\nUse “＋ Nova playlist”, no topo, para criar uma.</string>
     <string name="settings_dynamic_cover_title">Capa dinâmica offline</string>
     <string name="settings_dynamic_cover_desc">Com a capa em tela inteira, a música online mostra fotos do artista (Wikimedia Commons) que se alternam com um movimento suave. Ative para usar também com sua música local; as fotos são baixadas, não salvas na biblioteca.</string>
+    <string name="settings_dynamic_peek_title">Capa entre fotos</string>
+    <string name="settings_dynamic_peek_desc">Na capa dinâmica, deixa a capa aparecer enquanto uma foto do artista se funde com a próxima.</string>
     <string name="settings_tab_player">Reprodutor</string>
     <string name="settings_hint_tab_player">Transição entre músicas, capa em tela cheia e capa dinâmica.</string>
     <string name="settings_crossfade_title">Transição suave</string>
@@ -338,6 +338,7 @@
     <string name="update_error_install">Não foi possível instalar a atualização: %1$s</string>
     <string name="online_playback_free">Esta conta é gratuita: só permite buscar. Reproduzir e baixar exigem uma conta Premium autorizada pelo serviço.</string>
     <string name="online_playback_blocked">O serviço não entrega o áudio a esta conta (acontece com muitas contas recentes, mesmo Premium). Buscar funciona.</string>
+    <string name="online_session_unavailable">Não foi possível reconectar ao Spotify. Verifique a rede ou entre de novo em Configurações › Avançado.</string>
     <string name="online_playback_short">só busca</string>
     <string name="settings_spotify_checking">%1$s · verificando se pode reproduzir…</string>
     <string name="settings_spotify_allowed">%1$s · pode reproduzir e baixar</string>
@@ -348,4 +349,23 @@
     <string name="login_playback_free">Conectado como %1$s. É uma conta gratuita: você só poderá buscar. O Spotify entrega o áudio só a contas Premium, e não a todas.</string>
     <string name="login_playback_blocked">Conectado como %1$s. O Spotify não entrega o áudio a esta conta (acontece com muitas contas recentes, mesmo Premium): você só poderá buscar.</string>
     <string name="login_playback_unknown">Conectado como %1$s. Não foi possível verificar se pode reproduzir; você saberá ao tocar uma música.</string>
+    <string name="nav_local">Local</string>
+    <string name="nav_remote">Remoto</string>
+    <string name="remote_login_required">Entre em Configurações › Avançado para ver sua biblioteca do Spotify.</string>
+    <string name="remote_loading">Carregando sua biblioteca do Spotify…</string>
+    <string name="remote_error">Não foi possível carregar do Spotify: %1$s</string>
+    <string name="remote_favorites_empty">Não há músicas em “Músicas Curtidas”.</string>
+    <string name="remote_playlists_empty">Sua conta não tem playlists.</string>
+    <string name="remote_history_empty">O Spotify não tem reproduções recentes desta conta.</string>
+    <string name="remote_history_hint">Última música de cada álbum ou playlist que você ouviu no Spotify</string>
+    <string name="remote_refresh">Recarregar do Spotify</string>
+    <string name="playlist_copy_to_local">Copiar para playlist local</string>
+    <string name="playlist_copied_local">Copiada para a playlist local “%1$s” (%2$d músicas)</string>
+    <string name="playlist_saved_local">Salva nas playlists locais: “%1$s”</string>
+    <string name="playlist_copy_to_spotify">Copiar para o Spotify</string>
+    <string name="playlist_copy_spotify_started">Copiando “%1$s” para o Spotify… (%2$d músicas para buscar, cerca de %3$d s)</string>
+    <string name="playlist_copied_spotify">Criada no seu Spotify: “%1$s” (%2$d músicas)</string>
+    <string name="playlist_copied_spotify_missing">Criada no seu Spotify: “%1$s” (%2$d músicas; %3$d não encontradas)</string>
+    <string name="playlist_copy_spotify_none">Nenhuma música de “%1$s” foi encontrada no Spotify; nada foi criado.</string>
+    <string name="playlist_copy_spotify_error">Não foi possível copiar para o Spotify: %1$s</string>
 </resources>

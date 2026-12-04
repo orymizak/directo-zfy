@@ -53,6 +53,8 @@ public class DynamicCoverView extends FrameLayout {
     /** Cambia con cada lista nueva: descarta descargas que llegan tarde. */
     private int generation = 0;
     @Nullable private Runnable onFirstImage;
+    /** {@code true}: ambas fotos se funden a la vez y se entrevé la carátula de debajo. */
+    private boolean peekUnderlay = false;
 
     private final Runnable advance = this::showNext;
 
@@ -77,6 +79,14 @@ public class DynamicCoverView extends FrameLayout {
         onFirstImage = r;
     }
 
+    /**
+     * Si durante el fundido entre fotos se deja ver lo de debajo (la carátula). Con
+     * {@code false} (por defecto) la foto que sale sigue opaca hasta que la nueva termina de entrar.
+     */
+    public void setPeekUnderlay(boolean peek) {
+        peekUnderlay = peek;
+    }
+
     /** Nuevas fotos (otro artista). Lista vacía = se apaga y deja ver lo de debajo. */
     public void setImages(@NonNull List<ArtistImages.Image> list) {
         generation++;
@@ -84,6 +94,8 @@ public class DynamicCoverView extends FrameLayout {
         removeCallbacks(advance);
         images.clear();
         images.addAll(list);
+        // Orden distinto cada vez (antes siempre el mismo orden de Wikimedia).
+        java.util.Collections.shuffle(images, random);
         index = -1;
         if (images.isEmpty()) {
             for (ImageView iv : layers) iv.animate().alpha(0f).setDuration(FADE_MS).start();
@@ -145,7 +157,16 @@ public class DynamicCoverView extends FrameLayout {
 
     private void showNext() {
         if (!running || images.isEmpty()) return;
-        index = (index + 1) % images.size();
+        index++;
+        if (index >= images.size()) {
+            // Vuelta completa: se baraja otra vez, sin repetir la última foto al empezar.
+            ArtistImages.Image last = images.get(images.size() - 1);
+            java.util.Collections.shuffle(images, random);
+            if (images.size() > 1 && images.get(0) == last) {
+                java.util.Collections.swap(images, 0, 1 + random.nextInt(images.size() - 1));
+            }
+            index = 0;
+        }
         final ArtistImages.Image img = images.get(index);
         final int gen = generation;
         ThumbnailLoader.getInstance().fetch(getContext(), img.url, SIZE_PX, bitmap -> {
@@ -161,6 +182,21 @@ public class DynamicCoverView extends FrameLayout {
         });
     }
 
+    private static final int MOTIONS = 8;
+    private final List<Integer> motionBag = new ArrayList<>();
+
+    /** Siguiente movimiento de la bolsa barajada (sin repetir el anterior). */
+    private int nextMotion() {
+        if (motionBag.isEmpty()) {
+            for (int m = 0; m < MOTIONS; m++) motionBag.add(m);
+            java.util.Collections.shuffle(motionBag, random);
+            if (motionBag.get(0) == lastMotion) java.util.Collections.swap(motionBag, 0, MOTIONS - 1);
+        }
+        int m = motionBag.remove(0);
+        lastMotion = m;
+        return m;
+    }
+
     private void crossfadeTo(@NonNull Bitmap bitmap) {
         boolean first = getVisibility() != VISIBLE || layers[front].getDrawable() == null;
         setVisibility(VISIBLE);
@@ -170,42 +206,43 @@ public class DynamicCoverView extends FrameLayout {
         in.animate().cancel();
         in.setImageBitmap(bitmap);
 
-        // Movimientos: 0 = lateral a la derecha, 1 = lateral a la izquierda, 2 = acercamiento,
-        // 3 = alejamiento. La escala de los laterales deja margen para desplazarse sin bordes.
-        int motion;
-        do { motion = random.nextInt(4); } while (motion == lastMotion);
-        lastMotion = motion;
+        // Movimientos (8): paneo a la derecha / izquierda / arriba / abajo, dos diagonales,
+        // acercamiento y alejamiento. Salen de una "bolsa" barajada: todos aparecen antes de
+        // repetirse y nunca el mismo dos veces seguidas. Amplitud y punto de partida también
+        // varían un poco en cada foto.
+        int motion = nextMotion();
         float w = Math.max(1, getWidth()), h = Math.max(1, getHeight());
         float s0, s1, x0, x1, y0, y1;
-        float drift = (random.nextFloat() - 0.5f) * h * 0.03f;
-        switch (motion) {
-            case 0:
-            case 1: {
-                float scale = 1.18f;
-                float span = w * (scale - 1f) / 2f * 0.9f; // casi todo el margen disponible
-                s0 = s1 = scale;
-                x0 = motion == 0 ? -span : span;
-                x1 = -x0;
-                y0 = drift;
-                y1 = -drift;
-                break;
+        float jitter = (random.nextFloat() - 0.5f) * h * 0.03f;
+        if (motion <= 5) {
+            float scale = 1.14f + random.nextFloat() * 0.08f;
+            float spanX = w * (scale - 1f) / 2f * (0.75f + random.nextFloat() * 0.2f);
+            float spanY = h * (scale - 1f) / 2f * (0.75f + random.nextFloat() * 0.2f);
+            s0 = scale;
+            s1 = scale + (random.nextFloat() - 0.5f) * 0.04f;
+            float dx, dy;
+            switch (motion) {
+                case 0: dx = 1; dy = 0; break;   // derecha
+                case 1: dx = -1; dy = 0; break;  // izquierda
+                case 2: dx = 0; dy = -1; break;  // arriba
+                case 3: dx = 0; dy = 1; break;   // abajo
+                case 4: dx = 1; dy = random.nextBoolean() ? 1 : -1; break;
+                default: dx = -1; dy = random.nextBoolean() ? 1 : -1; break;
             }
-            case 2:
-                s0 = 1.04f;
-                s1 = 1.22f;
-                x0 = 0f;
-                x1 = (random.nextFloat() - 0.5f) * w * 0.06f;
-                y0 = 0f;
-                y1 = drift;
-                break;
-            default:
-                s0 = 1.22f;
-                s1 = 1.04f;
-                x0 = (random.nextFloat() - 0.5f) * w * 0.06f;
-                x1 = 0f;
-                y0 = drift;
-                y1 = 0f;
-                break;
+            x0 = dx == 0 ? jitter : -dx * spanX;
+            x1 = dx == 0 ? -jitter : dx * spanX;
+            y0 = dy == 0 ? jitter : -dy * spanY;
+            y1 = dy == 0 ? -jitter : dy * spanY;
+        } else {
+            float lo = 1.02f + random.nextFloat() * 0.04f;
+            float hi = 1.18f + random.nextFloat() * 0.08f;
+            float fx = (random.nextFloat() - 0.5f) * w * 0.08f;
+            float fy = (random.nextFloat() - 0.5f) * h * 0.08f;
+            if (motion == 6) { // acercamiento hacia un punto al azar
+                s0 = lo; s1 = hi; x0 = 0f; y0 = 0f; x1 = fx; y1 = fy;
+            } else {           // alejamiento desde un punto al azar
+                s0 = hi; s1 = lo; x0 = fx; y0 = fy; x1 = 0f; y1 = 0f;
+            }
         }
         in.setScaleX(s0);
         in.setScaleY(s0);
@@ -213,8 +250,14 @@ public class DynamicCoverView extends FrameLayout {
         in.setTranslationY(y0);
         in.setAlpha(0f);
         in.bringToFront();
+        final boolean holdOut = !peekUnderlay && !first;
         in.animate().alpha(1f).setDuration(FADE_MS)
-                .setInterpolator(new AccelerateDecelerateInterpolator()).start();
+                .setInterpolator(new AccelerateDecelerateInterpolator())
+                .withEndAction(() -> {
+                    // Sin "carátula entre fotos": la que salió se oculta cuando la nueva ya cubre todo.
+                    if (holdOut && layers[1 - front] == out) out.setAlpha(0f);
+                })
+                .start();
         // Segunda animación (independiente del fundido): movimiento continuo de MOTION_MS desde
         // que la foto empieza a entrar, sin aceleraciones; después queda fija HOLD_MS (y durante
         // su fundido de salida).
@@ -223,8 +266,15 @@ public class DynamicCoverView extends FrameLayout {
                 .translationX(fx).translationY(fy)
                 .setDuration(MOTION_MS).setInterpolator(new LinearInterpolator())
                 .start());
-        out.animate().alpha(0f).setDuration(FADE_MS)
-                .setInterpolator(new AccelerateDecelerateInterpolator()).start();
+        if (!holdOut) {
+            out.animate().alpha(0f).setDuration(FADE_MS)
+                    .setInterpolator(new AccelerateDecelerateInterpolator()).start();
+        } else {
+            // La nueva entra por encima; la que sale sigue opaca y se oculta al terminar el
+            // fundido, así nunca se ve la carátula entre dos fotos.
+            out.animate().cancel();
+            out.setAlpha(1f);
+        }
         if (first && onFirstImage != null) onFirstImage.run();
     }
 }

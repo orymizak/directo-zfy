@@ -67,9 +67,11 @@ public class PlaylistAdapter extends RecyclerView.Adapter<PlaylistAdapter.ViewHo
         PlaylistManager.Playlist p = items.get(position);
         h.index.setText(String.valueOf(position + 1));
         h.title.setText(p.name);
-        h.subtitle.setText(p.entries.size() == 1
+        // Playlist de Spotify aún sin abrir: el número que da la cuenta.
+        int count = p.entries.isEmpty() && p.remoteLength > 0 ? p.remoteLength : p.entries.size();
+        h.subtitle.setText(count == 1
                 ? h.itemView.getContext().getString(R.string.count_one_song)
-                : h.itemView.getContext().getString(R.string.playlist_songs_count, p.entries.size()));
+                : h.itemView.getContext().getString(R.string.playlist_songs_count, count));
         h.thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
         ThumbnailLoader.getInstance().load(h.itemView.getContext(), h.thumb,
                 p.firstThumbnail(), R.drawable.ic_album_art);
@@ -79,7 +81,7 @@ public class PlaylistAdapter extends RecyclerView.Adapter<PlaylistAdapter.ViewHo
             return true;
         });
         // Playlist vacía: sin ▶ ni ⬇ (no harían nada).
-        boolean any = !p.entries.isEmpty();
+        boolean any = !p.entries.isEmpty() || p.remoteLength > 0;
         h.play.setVisibility(any ? View.VISIBLE : View.GONE);
         if (any) listener.bindDownload(p, h.download);
         else h.download.setVisibility(View.GONE);

@@ -415,12 +415,18 @@ public class SettingsActivity extends AppCompatActivity {
         View dynamicRow = toggle(R.string.settings_dynamic_cover_title, R.string.settings_dynamic_cover_desc,
                 settings.isDynamicCoverLocal(), settings::setDynamicCoverLocal);
         dynamicRow.setVisibility(settings.isPlayerFullArt() ? View.VISIBLE : View.GONE);
+        // Carátula visible durante el fundido entre fotos (desactivado por defecto).
+        View peekRow = toggle(R.string.settings_dynamic_peek_title, R.string.settings_dynamic_peek_desc,
+                settings.isDynamicCoverPeek(), settings::setDynamicCoverPeek);
+        peekRow.setVisibility(settings.isPlayerFullArt() ? View.VISIBLE : View.GONE);
         content.addView(toggle(R.string.settings_full_art_title, R.string.settings_full_art_desc,
                 settings.isPlayerFullArt(), on -> {
                     settings.setPlayerFullArt(on);
                     dynamicRow.setVisibility(on ? View.VISIBLE : View.GONE);
+                    peekRow.setVisibility(on ? View.VISIBLE : View.GONE);
                 }));
         content.addView(dynamicRow);
+        content.addView(peekRow);
     }
 
     @NonNull
@@ -663,12 +669,12 @@ public class SettingsActivity extends AppCompatActivity {
         inner.setPadding(dp(28), dp(18), dp(28), dp(12));
         box.addView(inner);
 
-        // Pestañas: Información | Enlaces | Créditos (cambian al enfocarlas)
+        // Pestañas: Información | Créditos (cambian al enfocarlas). El QR del repositorio va en
+        // Información, a la derecha del logo (antes tenía su propia pestaña "Enlaces").
         LinearLayout tabs = new LinearLayout(this);
         Button tInfo = tab(R.string.about_tab_info);
-        Button tLinks = tab(R.string.about_tab_links);
         Button tCredits = tab(R.string.about_tab_credits);
-        Button[] all = {tInfo, tLinks, tCredits};
+        Button[] all = {tInfo, tCredits};
         for (int i = 0; i < all.length; i++) {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(44), 1f);
             if (i > 0) lp.leftMargin = dp(8);
@@ -678,7 +684,7 @@ public class SettingsActivity extends AppCompatActivity {
         tCredits.setNextFocusRightId(tCredits.getId());
         inner.addView(tabs);
 
-        // Mismo alto en las tres secciones (el de la más alta, Enlaces), contenido centrado.
+        // Mismo alto en las dos secciones, contenido centrado.
         FrameLayout page = new FrameLayout(this);
         inner.addView(page, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(272)));
 
@@ -719,7 +725,7 @@ public class SettingsActivity extends AppCompatActivity {
             reset.setNextFocusUpId(all[idx].getId());
             for (Button b : all) b.setNextFocusDownId(close.getId());
             page.removeAllViews();
-            page.addView(idx == 0 ? aboutInfo() : idx == 1 ? aboutLinks() : aboutCredits());
+            page.addView(idx == 0 ? aboutInfo() : aboutCredits());
         };
         for (int i = 0; i < all.length; i++) {
             final int idx = i;
@@ -730,7 +736,7 @@ public class SettingsActivity extends AppCompatActivity {
         // Créditos (más largos que la página): ▼ ▲ en su pestaña desplazan el texto; al llegar
         // al final, ▼ baja a Cerrar como en las otras pestañas.
         tCredits.setOnKeyListener((v, code, ev) -> {
-            if (ev.getAction() != android.view.KeyEvent.ACTION_DOWN || current[0] != 2) return false;
+            if (ev.getAction() != android.view.KeyEvent.ACTION_DOWN || current[0] != 1) return false;
             if (code != android.view.KeyEvent.KEYCODE_DPAD_DOWN && code != android.view.KeyEvent.KEYCODE_DPAD_UP) return false;
             View c = page.getChildCount() > 0 ? page.getChildAt(0) : null;
             if (!(c instanceof ScrollView)) return false;
@@ -751,15 +757,19 @@ public class SettingsActivity extends AppCompatActivity {
     }
 
     private View aboutInfo() {
+        // A la izquierda logo, versión, licencia y aviso; a la derecha, a todo el alto, el QR
+        // del repositorio.
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
         col.setGravity(Gravity.CENTER);
-        col.setPadding(0, dp(18), 0, 0);
         ImageView logo = new ImageView(this);
         logo.setImageResource(R.drawable.logo_transparent);
         logo.setAdjustViewBounds(true);
         logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        col.addView(logo, new LinearLayout.LayoutParams(dp(420), dp(104)));
+        col.addView(logo, new LinearLayout.LayoutParams(dp(320), dp(80)));
         TextView version = text(R.string.settings_version_value, 16, R.color.text2, false);
         version.setText(getString(R.string.settings_version_value,
                 BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE));
@@ -770,8 +780,14 @@ public class SettingsActivity extends AppCompatActivity {
         col.addView(lic, margin(0, 4, 0, 0));
         TextView disc = text(R.string.about_disclaimer, 14, R.color.text2, false);
         disc.setGravity(Gravity.CENTER);
-        col.addView(disc, margin(24, 16, 24, 0));
-        return centered(col);
+        col.addView(disc, margin(0, 14, 0, 0));
+        row.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        LinearLayout.LayoutParams qlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        qlp.leftMargin = dp(28);
+        row.addView(qrCell(BuildConfig.REPO_URL, R.string.about_qr_repo,
+                BuildConfig.REPO_URL.replaceFirst("^https://", ""), 140), qlp);
+        return centered(row);
     }
 
     private View aboutCredits() {
@@ -807,20 +823,6 @@ public class SettingsActivity extends AppCompatActivity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
         sv.setLayoutParams(lp);
         return sv;
-    }
-
-    private View aboutLinks() {
-        LinearLayout col = new LinearLayout(this);
-        col.setOrientation(LinearLayout.VERTICAL);
-        col.setPadding(0, dp(14), 0, 0);
-        col.addView(text(R.string.about_support_title, 18, R.color.accent, true));
-        LinearLayout grid = new LinearLayout(this);
-        grid.setOrientation(LinearLayout.HORIZONTAL);
-        // Repositorio del proyecto.
-        grid.addView(qrCell(BuildConfig.REPO_URL, R.string.about_qr_repo,
-                BuildConfig.REPO_URL.replaceFirst("^https://", "")), cellParams());
-        col.addView(grid, margin(0, 12, 0, 0));
-        return centered(col);
     }
 
     /** La página ocupa el alto fijo del modal y su contenido queda centrado en vertical. */
@@ -896,30 +898,28 @@ public class SettingsActivity extends AppCompatActivity {
         }
     }
 
-    private LinearLayout.LayoutParams cellParams() {
-        return new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-    }
-
-    private View qrCell(String qrContent, @StringRes int captionRes, String url) {
+    private View qrCell(String qrContent, @StringRes int captionRes, String url, int sizeDp) {
         LinearLayout cell = new LinearLayout(this);
         cell.setOrientation(LinearLayout.VERTICAL);
         cell.setGravity(Gravity.CENTER_HORIZONTAL);
         cell.setPadding(dp(6), 0, dp(6), 0);
         ImageView qr = new ImageView(this);
-        qr.setImageBitmap(com.directozfy.ui.QrCodes.create(qrContent, dp(170)));
+        qr.setImageBitmap(com.directozfy.ui.QrCodes.create(qrContent, dp(sizeDp)));
         qr.setContentDescription(url);
         qr.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        cell.addView(qr, new LinearLayout.LayoutParams(dp(170), dp(170)));
-        TextView cap = text(captionRes, 13, R.color.text, false);
+        cell.addView(qr, new LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp)));
+        TextView cap = text(captionRes, 12, R.color.text, false);
         cap.setGravity(Gravity.CENTER);
-        cell.addView(cap, margin(0, 6, 0, 0));
+        cell.addView(cap, margin(0, 4, 0, 0));
         TextView u = new TextView(this);
         u.setText(url);
+        u.setSingleLine(true);
         u.setTextSize(11);
         u.setGravity(Gravity.CENTER);
         u.setTextColor(getColor(R.color.text2));
         applyFont(u, false);
-        cell.addView(u);
+        cell.addView(u, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         return cell;
     }
 

@@ -29,7 +29,7 @@ import java.util.Map;
 public final class DownloadHelper {
 
     private static final String TAG = "DownloadHelper";
-    private static final String DIR_NAME = "directo-zfy";
+    public static final String DIR_NAME = "directo-zfy";
     private static final int BUFFER_SIZE = 8192;
     private static final int CONNECT_TIMEOUT = 15_000;
     private static final int READ_TIMEOUT = 60_000;
@@ -411,25 +411,27 @@ public final class DownloadHelper {
     }
 
     /**
-     * Título y artista a partir del nombre de una descarga antigua sin etiquetas
-     * ("<título del video> - <canal>"): quita "(Official Video)", " - Topic" y separa
-     * "Artista - Título" cuando el título lo trae. Devuelve {título, artista}.
+     * Título y artista a partir del nombre de una descarga sin etiquetas
+     * ("<artista> - <título>"). Devuelve {título, artista}.
      */
     @NonNull
     public static String[] parseDownloadName(@NonNull String base) {
-        String videoTitle = base;
-        String channel = "";
-        int last = base.lastIndexOf(" - ");
-        if (last > 0) {
-            videoTitle = base.substring(0, last).trim();
-            channel = base.substring(last + 3).replaceAll("(?i)\\s*-\\s*topic$", "").trim();
+        // Las descargas se guardan como "<artista> - <título>" (downloadNames en MainActivity).
+        // Se corta en el primer " - ": un título puede traer " - Remastered 2011", un artista no.
+        int first = base.indexOf(" - ");
+        if (first > 0 && first + 3 < base.length()) {
+            return new String[]{base.substring(first + 3).trim(), base.substring(0, first).trim()};
         }
-        return splitTitle(videoTitle, channel);
+        return new String[]{base.trim(), ""};
     }
 
     /** {título, artista}: "Artista - Título (Official…)" → título y artista limpios. */
     @NonNull
     public static String[] splitTitle(@NonNull String rawTitle, @NonNull String fallbackArtist) {
+        // Artista conocido (Spotify): el título se deja tal cual, aunque lleve " - ".
+        if (!fallbackArtist.trim().isEmpty() && !rawTitle.trim().isEmpty()) {
+            return new String[]{rawTitle.trim(), fallbackArtist.trim()};
+        }
         String artist = fallbackArtist.replaceAll("(?i)\\s*-\\s*topic$", "").trim();
         String title = new com.directozfy.model.Song(0, rawTitle, artist, null, 0,
                 android.net.Uri.EMPTY, "online").displayTitle();
