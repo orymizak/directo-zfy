@@ -1,69 +1,89 @@
-# Directo Zfy
+<p align="center">
+  <img src="docs/logo-readme.png" alt="Directo Zfy" width="400">
+</p>
 
-## Reproductor de música para Android TV, con biblioteca local/USB e integración de Zotify
+<p align="center">
+  <b>Music player for Android TV, with a local/USB library and Zotify integration.</b><br>
+  Android 7.0+ (API 24) · ARMv7 / ARM64 · D-pad first
+</p>
 
-Directo Zfy es una interfaz para TV: reproduce tu música local con el mando y, para quien lo
-active, integra el motor de [Zotify](https://github.com/Googolplexed0/zotify) a través de
-[librespot-java](https://github.com/orymizak/librespot-java).
+<p align="center">
+  <b>English</b> · <a href="README.es.md">Español</a> · <a href="README.pt.md">Português</a>
+</p>
 
-## Funciones
+---
 
-- Biblioteca local y USB (MediaStore y carpetas SAF)
-- Navegación pensada para el D-pad del mando, también táctil
-- Cola, historial, favoritos, playlists y temporizador
-- Carátula a pantalla completa y portada dinámica
-- Interfaz en español, inglés y portugués; tamaño de interfaz ajustable
-- Integración de Zotify, en Configuración › Avanzado
-- Avisos de nuevas versiones desde la app
+> [!WARNING]
+> **The online integration requires an old Spotify Premium account.**
+> Searching works with any account, but playing and downloading only work with accounts that Spotify
+> still serves audio keys to through this route. Free accounts never get them, and many recent
+> accounts don't either, even with Premium. See
+> [librespot-org/librespot#1649](https://github.com/librespot-org/librespot/issues/1649) ("Audio key error").
+> After you sign in, the app checks your account and shows the result in Settings › Advanced.
+> The local library works without any account.
 
-## Requisitos
+## Overview
 
-- Android TV 7.0 (API 24) o superior; ARMv7 o ARM64
-- Dispositivo de referencia: Sony BRAVIA VU3 (Android 11)
-- Para la integración (opcional): buscar funciona con cualquier cuenta; reproducir y descargar
-  solo con una cuenta a la que Spotify todavía entregue las claves de audio por esta vía. Las
-  cuentas gratuitas no la reciben y muchas cuentas recientes tampoco, aun con Premium
-  ([librespot #1649](https://github.com/librespot-org/librespot/issues/1649)). Al iniciar
-  sesión, la app lo comprueba y lo indica en Configuración › Avanzado.
+Directo Zfy is a TV interface for your music: it plays your local library with the remote control
+and, for those who turn it on, integrates the [Zotify](https://github.com/Googolplexed0/zotify)
+engine through [librespot-java](https://github.com/orymizak/librespot-java).
 
-## Instalación y actualización
+## Features
 
-Descarga el `.apk` de la sección [Releases](https://github.com/orymizak/directo-zfy/releases) y
-comprueba su `SHA256SUMS`. A partir de ahí la app avisa cuando hay una versión nueva y la instala
-desde Configuración › General › *Buscar actualizaciones ahora*.
+- Local and USB library (MediaStore and SAF folders)
+- Navigation built for the remote's D-pad, touch also supported
+- Queue, history, favorites, playlists and sleep timer
+- Full-screen cover art and dynamic cover
+- Interface in English, Spanish and Portuguese; adjustable interface size
+- Zotify integration, in Settings › Advanced (off by default)
+- New-version notices inside the app
 
-## Compilar
+## Requirements
 
-JDK 17 y Android SDK (compileSdk 34).
+- Android TV 7.0 (API 24) or later; ARMv7 or ARM64
+- Reference device: Sony BRAVIA VU3 (Android 11)
+- For the optional integration: an old Spotify Premium account (see the warning above)
+
+## Installation and updates
+
+Download the `.apk` from [Releases](https://github.com/orymizak/directo-zfy/releases) and check it
+against `SHA256SUMS`. On Android TV, allow installs from unknown sources for the file manager or
+browser you use. From then on the app tells you when a new version is out and installs it from
+Settings › General › *Check for updates now*.
+
+## Build
+
+JDK 17 and Android SDK (compileSdk 34).
 
 ```bash
 ./gradlew assembleDebug
-./gradlew assembleRelease   # R8; firmar antes de instalar
+./gradlew assembleRelease   # R8; sign before installing
 ```
 
-- Los textos de la interfaz salen de `scripts/i18n/strings.py`: edítalo y ejecuta
-  `python3 scripts/i18n/strings.py`. No edites `res/values*/strings.xml` a mano.
-- librespot-java viene del fork [`orymizak/librespot-java`](https://github.com/orymizak/librespot-java)
-  por JitPack. Con `librespotLocal=true` en `gradle.properties` se usa un clon en `./librespot-java/`,
-  instalado con `mvn -q -pl lib -am -DskipTests install`.
+- UI strings come from `scripts/i18n/strings.py`: edit it and run
+  `python3 scripts/i18n/strings.py`. Don't edit `res/values*/strings.xml` by hand.
+- librespot-java comes from the fork [`orymizak/librespot-java`](https://github.com/orymizak/librespot-java)
+  through JitPack. With `librespotLocal=true` in `gradle.properties` a clone in `./librespot-java/` is
+  used instead, installed with `mvn -q -pl lib -am -DskipTests install`.
 
-### Publicar una versión
+### Publishing a version
 
-1. Sube `versionName` y `versionCode` en `app/build.gradle`.
-2. Firma el APK de release, siempre con la misma clave.
-3. Crea el release con tag `vX.Y.Z` y adjunta el `.apk` y su `SHA256SUMS`
+1. Bump `versionName` and `versionCode` in `app/build.gradle`.
+2. Sign the release APK, always with the same key.
+3. Create the release with tag `vX.Y.Z` and attach the `.apk` and its `SHA256SUMS`
    (`shasum -a 256 *.apk > SHA256SUMS`).
 
-## Créditos y licencia
+## Credits and license
 
-Directo Zfy se publica bajo [GPL-3.0](LICENSE). El detalle de componentes y licencias está en
-[`LICENCIAS.md`](LICENCIAS.md); en particular:
+Directo Zfy is released under [GPL-3.0](LICENSE). Components and licenses are listed in
+[`LICENCIAS.md`](LICENCIAS.md); in particular:
 
-- [Zotify](https://github.com/Googolplexed0/zotify): Zotify Contributors, licencia zlib
+- [Zotify](https://github.com/Googolplexed0/zotify): Zotify Contributors, zlib license
 - [librespot-java](https://github.com/librespot-org/librespot-java): librespot-org, Apache-2.0
-  (fork mantenido en [orymizak/librespot-java](https://github.com/orymizak/librespot-java))
+  (fork maintained at [orymizak/librespot-java](https://github.com/orymizak/librespot-java))
 
-## Descargo de responsabilidad
+## Disclaimer
 
-Para los términos de uso de la integración se aplica el
-[descargo de responsabilidad de Zotify](https://github.com/Googolplexed0/zotify#disclaimer).
+Directo Zfy is not affiliated with or endorsed by Spotify. The
+[Zotify disclaimer](https://github.com/Googolplexed0/zotify#disclaimer) applies to the terms of use
+of the integration.
