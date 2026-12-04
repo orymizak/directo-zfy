@@ -1,0 +1,141 @@
+name: Desktop Release (macOS, Windows, Linux)
+
+on:
+  workflow_dispatch:
+    inputs:
+      app_version:
+        description: 'Versión numérica para jpackage (X.Y.Z)'
+        required: false
+        default: '1.1.0'
+  push:
+    tags:
+      - 'v*'
+      - 'desktop-v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build (${{ matrix.label }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: macos-arm64
+            os: macos-14
+            pkg_type: dmg
+            artifact_ext: dmg
+          - label: windows-x64
+            os: windows-latest
+            pkg_type: msi
+            artifact_ext: msi
+          - label: linux-x64
+            os: ubuntu-22.04
+            pkg_type: deb
+            artifact_ext: deb
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Resolve app version
+        id: ver
+        shell: bash
+        run: |
+          if [ -n "${{ github.event.inputs.app_version }}" ]; then
+            RAW="${{ github.event.inputs.app_version }}"
+          elif [[ "${GITHUB_REF_NAME}" == desktop-v* ]]; then
+            RAW="${GITHUB_REF_NAME#desktop-v}"
+          elif [[ "${GITHUB_REF_NAME}" == v* ]]; then
+            RAW="${GITHUB_REF_NAME#v}"
+          else
+            RAW="1.1.0"
+          fi
+          # jpackage requiere formato X.Y.Z (p. ej. 1.1 -> 1.1.0)
+          if [[ "$RAW" =~ ^[0-9]+\.[0-9]+$ ]]; then
+            JPACKAGE_VER="${RAW}.0"
+          else
+            JPACKAGE_VER="$RAW"
+          fi
+          echo "version=$JPACKAGE_VER" >> "$GITHUB_OUTPUT"
+          echo "label_version=$RAW" >> "$GITHUB_OUTPUT"
+
+      - name: Install Linux packaging tools
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y fakeroot binutils
+
+      - name: Extract bundled FFmpeg and run tests
+        shell: bash
+        run: |
+          chmod +x gradlew
+          ./gradlew :core:test :desktop:extractBundledFfmpeg -PlibrespotLocal=false --no-daemon
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            FFMPEG_BIN="$(pwd)/desktop/build/bundled-ffmpeg/bin/ffmpeg.exe"
+          else
+            FFMPEG_BIN="$(pwd)/desktop/build/bundled-ffmpeg/bin/ffmpeg"
+          fi
+          ./gradlew :desktop:test -PlibrespotLocal=false -Ddirectozfy.ffmpeg="$FFMPEG_BIN" --no-daemon
+
+      - name: Build native installer with jlink + jpackage
+        shell: bash
+        run: |
+          ./gradlew :desktop:jpackageInstaller \
+            -PlibrespotLocal=false \
+            -PappVersion="${{ steps.ver.outputs.version }}" \
+            -PjpackageType="${{ matrix.pkg_type }}" \
+            --no-daemon
+
+      - name: Rename installer artifact
+        shell: bash
+        run: |
+          mkdir -p dist
+          SRC=$(find desktop/build/jpackage -maxdepth 1 -type f -name "*.${{ matrix.artifact_ext }}" | head -n 1)
+          test -n "$SRC"
+          DEST="dist/Directo-Zfy-${{ steps.ver.outputs.label_version }}-${{ matrix.label }}.${{ matrix.artifact_ext }}"
+          cp "$SRC" "$DEST"
+          ls -lh "$DEST"
+
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: installer-${{ matrix.label }}
+          path: dist/*
+          if-no-files-found: error
+
+  checksums:
+    name: SHA256SUMS & Release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all installers
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS
+        run: |
+          cd dist
+          sha256sum * > SHA256SUMS-desktop.txt
+          cat SHA256SUMS-desktop.txt
+
+      - name: Upload combined release bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-release-bundle
+          path: dist/*
+
+      - name: Attach desktop installers to GitHub Release (tags v* o desktop-v*)
+        if: startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/tags/desktop-v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*

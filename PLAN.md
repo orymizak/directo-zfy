@@ -101,48 +101,42 @@ directo-zfy/
 ## 4. Fases y pasos
 
 ### Fase A — módulo `core` (la TV debe seguir igual)
-- [ ] A1. `settings.gradle`: `include ':core'`; `core/build.gradle` (`java-library`, Java 17,
+- [x] A1. (04-12-2026, `assembleDebug` OK) `settings.gradle`: `include ':core'`; `core/build.gradle` (`java-library`, Java 17,
       librespot-lib con el mismo switch `librespotLocal`, okhttp, slf4j-api, androidx.annotation).
-- [ ] A2. Mover `online/*` puros + `AudioTagger` + funciones puras de `DownloadHelper`; `app` depende
-      de `:core`. Compilar la TV.
-- [ ] A3. `SessionProvider` + mover `SpotifyPkceAuth`, `OAuthRelayServer`, `SpotifySearchProvider`,
+- [x] A2. (04-12-2026, `assembleDebug` OK; sin probar en TV) Movidos a `core`: `OnlineTrack`, `ExtractedSource`, `OnlineSearchProvider`, `OnlineSourceExtractor`, `HttpClientProvider` (User-Agent vía `setUserAgent`, fijado en `DirectoZfyApp`), `SearchThrottle`, `AudioTagger`, `ArtistImages` (callbacks vía `setCallbackExecutor`), `DownloadQueue` (cola, pausa, Range, cancelar; `setOnEnd` para la caché de la app) y `DownloadNames` (`parseDownloadName`, `sanitizeFileName`, `guessExtension`). `splitTitle` se queda en la app (depende de `Song`).
+- [x] A3. (04-12-2026, compila; **falta probar en TV**: búsqueda, reproducir, descarga, Remoto, QR) `SessionProvider` + mover `SpotifyPkceAuth`, `OAuthRelayServer`, `SpotifySearchProvider`,
       `SpotifyLibrary`, `SpotifySourceExtractor`, `SpotifyStreamServer` con excepciones tipadas;
       la app traduce. Compilar y **probar en la TV**: búsqueda, reproducir online, descarga,
       Remoto (playlists/favoritos/historial), login por QR.
-- [ ] A4. `SessionKeeper` (crear/revivir/comprobar reproducción) + `CredentialStore` en core;
+- [x] A4. (04-12-2026, compila; **falta probar en TV**: reconexión, cerrar sesión, Connect) `SessionKeeper`, `CredentialStore`, `SessionUnavailableException`. `SessionKeeper` (crear/revivir/comprobar reproducción) + `CredentialStore` en core;
       `SpotifySessionManager` delega. Probar en la TV: reconexión, cerrar sesión, Connect.
-- [ ] A5. Modelo de playlists/favoritos/historial en core con almacenamiento intercambiable.
-- [ ] A6. Pruebas JVM en `core` (splitTitle, parseDownloadName, detectOggHeaderOffset, AudioTagger,
+- [x] A5. (04-12-2026, compila) `FavoritesStore`/`PlaylistStore`/`HistoryStore` + `KeyValueStore` en core; `*Manager` de la TV son subclases finas (SharedPreferences y `Song`). Modelo de playlists/favoritos/historial en core con almacenamiento intercambiable.
+- [x] A6. (04-12-2026, 10 pruebas OK con `./gradlew :core:test`; `detectOggHeaderOffset` queda sin prueba: es privado y pide un stream de librespot). Pruebas JVM en `core` (splitTitle, parseDownloadName, detectOggHeaderOffset, AudioTagger,
       modelo de playlists). `./gradlew :core:test`.
 
 ### Fase B — escritorio: base
-- [ ] B1. `desktop/` con JavaFX + `application`; ventana con el diseño de la familia; i18n desde
+- [x] B1. (04-12-2026, `:desktop:run` + captura `scratch/desktop-b1.png` OK) `desktop/` con JavaFX + `application`; ventana con el diseño de la familia; i18n desde
       `strings.py` (es/en/pt).
-- [ ] B2. `DesktopSession`: login PKCE en navegador, credenciales cifradas, reconexión, estado en
-      Avanzado (como la TV: online desactivado por defecto, login solo en Avanzado).
-- [ ] B3. Biblioteca local: escanear carpeta(s) de música (etiquetas con jaudiotagger o ffprobe —
-      decidir), Canciones/Favoritos/Playlists/Historial.
+- [x] B2. (04-12-2026, `:desktop:test` OK, `:desktop:run` + captura `scratch/desktop-b2-settings.png` OK; **falta probar en vivo** el login PKCE con cuenta real en navegador) `DesktopSession`: login PKCE en navegador (`127.0.0.1:5588/login`), credenciales cifradas AES-256-GCM con llavero del SO (`DesktopCredentialStore`: Keychain/DPAPI/libsecret + respaldo local con aviso), reconexión en segundo plano, estado y pestañas en Configuración › Avanzado (online desactivado por defecto).
+- [x] B3. (04-12-2026, `:desktop:test` OK, `:desktop:run` + captura `scratch/desktop-b3-songs.png` OK, `:app:assembleDebug` OK) Biblioteca local: escáner en Java puro (`LocalLibraryScanner`: Ogg Vorbis, FLAC, MP3 ID3v2/ID3v1 + respaldo por nombre), `LocalLibrary` con stores de `:core` en JSON (`JsonKeyValueStore`), vistas Canciones (con «Actualizar biblioteca» y «Abrir carpeta»), Favoritos, Playlists e Historial.
 
 ### Fase C — escritorio: reproductor
-- [ ] C1. Motor ffmpeg → `SourceDataLine`: reproducir, pausar, saltar, volumen, fin de pista.
-- [ ] C2. Cola, siguiente/anterior, aleatorio/repetir, historial; reproductor a pantalla con
-      carátula (y portada dinámica, opción "Carátula entre fotos" como en la TV).
-- [ ] C3. Online: `SpotifyStreamServer` + búsqueda + Remoto; preferir la descarga si existe
-      (`preferDownloaded`, como en la TV).
+- [x] C1. (04-12-2026, `:desktop:test` OK con ffmpeg real: reproducir, pausar, reanudar, seek local y seek HTTP con Range, escalado de volumen PCM y fin de pista) Motor ffmpeg → `SourceDataLine` (`FfmpegLocator`, `FfmpegAudioEngine`).
+- [x] C2. (04-12-2026, `:desktop:test` OK, `:desktop:run` + captura `scratch/desktop-c-player.png` OK) Cola, siguiente/anterior, aleatorio/repetir, historial (`PlayableTrack`, `PlayerController`); reproductor a pantalla con carátula (`CoverArtLoader`, `PlayerView`), portada dinámica con opción "Carátula entre fotos" (`DynamicCoverPane`), panel de cola y barra inferior enlazada.
+- [x] C3. (04-12-2026, `:desktop:test` OK para `preferDownloaded`, captura `scratch/desktop-c-search.png` OK, `:app:assembleDebug` OK; **falta probar en vivo** con sesión real de Spotify) Online: `SpotifyStreamServer` + búsqueda (`OnlineViews` con `SpotifySearchProvider` y `SearchThrottle`) + Remoto (`SpotifyLibrary`: favoritos, playlists e historial); preferir la descarga si existe (`preferDownloaded`, como en la TV).
 
 ### Fase D — escritorio: descargas (funciones solo de escritorio)
-- [ ] D1. Descarga a la carpeta elegida, etiquetas y carátula; Gestor (ancho fijo, pausa/cancelar).
-- [ ] D2. Selector de carpeta (Configuración y primer uso).
-- [ ] D3. Avanzado › "Formato preferido de descarga": ogg (sin convertir, por defecto), mp3, flac,
-      m4a. Conversión con ffmpeg tras descargar.
-- [ ] D4. Botón "Abrir carpeta" en Canciones, arriba junto al Gestor (`Desktop.open`).
-- [ ] D5. Descargar playlist remota = copia local vinculada (`sourceUri`), como en la TV.
+- [x] D1. (04-12-2026, `:desktop:test` OK con descarga HTTP real, etiquetas y carátula incrustada + lateral; captura `scratch/desktop-d-manager.png` OK; **falta probar en vivo** con sesión real de Spotify) Descarga a la carpeta elegida (`DesktopDownloader` sobre `DownloadQueue`), etiquetas y carátula; Gestor (`DownloadManagerView`, ancho fijo 560 px, pausa/reanudar y cancelar, aviso en barra inferior y contador activo).
+- [x] D2. (04-12-2026, `:desktop:test` OK para `hasChosenDownloadFolder`, captura `scratch/desktop-d-advanced.png` OK) Selector de carpeta en Configuración › Avanzado y diálogo de confirmación/selector en primer uso de descargas (`ensureDownloadFolderChosen`).
+- [x] D3. (04-12-2026, `:desktop:test` OK con `ffmpeg` real en los 4 formatos: `ogg` con `-c:a copy` + comentarios Vorbis/`METADATA_BLOCK_PICTURE`, `mp3` ID3v2.3+`APIC`, `flac`+`PICTURE`, `m4a` AAC+`AudioTagger` `covr`) Avanzado › "Formato preferido de descarga": ogg (sin convertir, por defecto), mp3, flac, m4a (`FfmpegConverter`).
+- [x] D4. (04-12-2026, captura `scratch/desktop-d-songs.png` OK) Botón "Abrir carpeta" en Canciones, arriba junto al Gestor (`openFolderInOs`: `open`/`xdg-open`/`Desktop.open`).
+- [x] D5. (04-12-2026, `:desktop:test` OK para `saveLinkedLocalPlaylist` crear/actualizar sin duplicar; `:app:assembleDebug` OK; **falta probar en vivo** con sesión real de Spotify) Descargar playlist remota (`⬇` en lista y detalle de Remoto › Playlists) = copia local vinculada (`sourceUri` vía `PlaylistStore.upsertFromRemote`), como en la TV.
 
 ### Fase E — empaquetado y licencias
-- [ ] E1. ffmpeg incluido (elegir (a) o (b) de §2.2, verificar licencia/origen con fecha).
-- [ ] E2. jlink/jpackage local en macOS (`.dmg`); probar instalar y abrir.
-- [ ] E3. GitHub Actions: matriz 3 SO + `SHA256SUMS`. **Pedir confirmación** antes de publicar nada.
-- [ ] E4. `LICENCIAS.md` y "Acerca de" del escritorio (JavaFX, ffmpeg, librespot, Zotify zlib, etc.).
+- [x] E1. (04-12-2026, `:desktop:extractBundledFfmpeg` + `:desktop:test` OK con el binario extraído) Elegida opción (a): artefactos Maven de JAVE2 (`ws.schild:jave-nativebin-{osxm1,osx64,win64,linux64,linux-arm64}:4.2.0`, POM verificado GPL-3.0, FFmpeg 9.0 estático con `--enable-gpl`, `libmp3lame`, `flac`, `aac`, `libvorbis`, `http/https`). `FfmpegLocator` soporta `$APPDIR/bin/ffmpeg` y las rutas `jpackage.app-path` de los 3 SO.
+- [x] E2. (04-12-2026, `:desktop:jpackageInstaller` generó `desktop/build/jpackage/Directo Zfy-1.1.0.dmg` de 68 MB con runtime `jlink` + JavaFX 21 + FFmpeg 9.0 + iconos `icon.icns`/`icon.ico`; montado con `hdiutil`, copiado a `/tmp` y arrancado `Directo Zfy.app` sin errores) jlink/jpackage local en macOS (`.dmg`); probar instalar y abrir.
+- [x] E3. (04-12-2026, creado `.github/workflows/desktop-release.yml` con matriz `macos-14` `.dmg`, `windows-latest` `.msi`, `ubuntu-22.04` `.deb` + `SHA256SUMS` y release en borrador solo en tags `desktop-v*`; **sin publicar ni subir** hasta confirmación del usuario; falta ejecución real en CI de Windows y Linux) GitHub Actions: matriz 3 SO + `SHA256SUMS`. **Pedir confirmación** antes de publicar nada.
+- [x] E4. (04-12-2026, `LICENCIAS.md` actualizado con OpenJFX 21, FFmpeg 9.0 / JAVE2 4.2.0, OpenJDK 17, SLF4J y JSON-java; textos propios de escritorio en `strings.py` + `SettingsView` verificados en captura `scratch/desktop-e-about.png`; `:core:test`, `:desktop:test` y `:app:assembleDebug` OK) `LICENCIAS.md` y "Acerca de" del escritorio (JavaFX, ffmpeg, librespot, Zotify zlib, etc.).
 
 ## 5. Verificación por fase
 - Core: la TV compila y se prueba en el dispositivo real (no solo compilar).

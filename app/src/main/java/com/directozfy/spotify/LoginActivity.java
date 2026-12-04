@@ -1,5 +1,7 @@
 package com.directozfy.spotify;
 
+import com.directozfy.core.spotify.OAuthRelayServer;
+
 import android.graphics.Bitmap;
 import android.os.Bundle;
 import android.text.TextUtils;
@@ -300,7 +302,7 @@ public class LoginActivity extends AppCompatActivity {
         if (gone()) return;
         String user = sessionManager.getCurrentUsername();
         String name = user != null && !user.isEmpty() ? user : "Spotify";
-        SpotifySessionManager.Playback playback = sessionManager.getPlayback();
+        com.directozfy.core.spotify.SessionKeeper.Playback playback = sessionManager.getPlayback();
         switch (playback) {
             case CHECKING:
                 setLoading(true, getString(R.string.login_checking_playback, name));

@@ -337,13 +337,13 @@
     <string name="update_error_signature">La actualización no está firmada con la misma clave que esta app. No se instalará.</string>
     <string name="update_error_install">No se pudo instalar la actualización: %1$s</string>
     <string name="online_playback_free">Esta cuenta es gratuita: solo permite buscar. Reproducir y descargar necesitan una cuenta Premium autorizada por el servicio.</string>
-    <string name="online_playback_blocked">El servicio no entrega el audio a esta cuenta (pasa con muchas cuentas recientes, aun con Premium). Buscar sí funciona.</string>
+    <string name="online_playback_blocked">El servicio no entrega el audio a esta cuenta (pasa con cuentas recientes, aun con Premium). Buscar sí funciona.</string>
     <string name="online_session_unavailable">No se pudo reconectar con Spotify. Revisa la red o vuelve a iniciar sesión en Configuración › Avanzado.</string>
     <string name="online_playback_short">solo búsqueda</string>
     <string name="settings_spotify_checking">%1$s · comprobando si puede reproducir…</string>
     <string name="settings_spotify_allowed">%1$s · puede reproducir y descargar</string>
     <string name="settings_spotify_free_account">%1$s · cuenta gratuita: solo búsqueda. Spotify entrega el audio solo a cuentas Premium autorizadas</string>
-    <string name="settings_spotify_blocked">%1$s · Spotify no entrega el audio a esta cuenta (pasa con muchas cuentas recientes, aun con Premium): solo búsqueda</string>
+    <string name="settings_spotify_blocked">%1$s · Spotify no entrega el audio a esta cuenta (pasa con cuentas recientes, aun con Premium): solo búsqueda</string>
     <string name="login_checking_playback">Conectado como %1$s. Comprobando si esta cuenta puede reproducir…</string>
     <string name="login_playback_allowed">Conectado como %1$s. Esta cuenta puede reproducir y descargar.</string>
     <string name="login_playback_free">Conectado como %1$s. Es una cuenta gratuita: solo podrás buscar. Spotify entrega el audio solo a cuentas Premium, y no a todas.</string>

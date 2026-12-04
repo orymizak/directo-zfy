@@ -18,7 +18,7 @@ import java.security.GeneralSecurityException;
 /**
  * Almacén cifrado (Android Keystore) para las credenciales reutilizables de Spotify.
  */
-public final class SpotifyCredentialStore {
+public final class SpotifyCredentialStore implements com.directozfy.core.spotify.CredentialStore {
 
     private static final String TAG = "SpotifyCredStore";
     private static final String PREFS_NAME = "directo_zfy_spotify_auth";

@@ -11,7 +11,7 @@ import android.widget.ImageView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.directozfy.online.ArtistImages;
+import com.directozfy.core.online.ArtistImages;
 
 import java.util.ArrayList;
 import java.util.List;

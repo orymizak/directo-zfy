@@ -1,0 +1,534 @@
+/*
+ * Metro plano de la familia directo-*, con el diseño original de la versión de Android TV.
+ * Fuente de verdad: app/src/main/res (colors.xml, themes.xml, drawable/selector_*.xml,
+ * layout/activity_main.xml, item_song.xml, dialog_player.xml) y ui/Modals.java, ui/Notice.java.
+ *
+ * Estados (equivalencias con los selectores de la TV):
+ *   foco/cursor  → relleno -focus-fill (#083518) + borde de acento de 2 px   (selector_focus)
+ *   seleccionado → relleno -selected-fill (#1C2620) [+ barra de acento de 3 px a la izquierda]
+ *   normal       → -item (#131915) en filas, -surface2 (#1B231E) en botones
+ * Los bordes son siempre de 2 px (transparentes en reposo) para que nada se mueva al cambiar.
+ */
+.root {
+    -bg: #0D110F;
+    -surface: #151B17;
+    -surface2: #1B231E;
+    -item: #131915;
+    -item-active: #0F2A19;
+    -index-bg: #1A211C;
+    -accent: #1DB954;
+    -brand-dark: #083518;
+    -focus-fill: #083518;
+    -selected-fill: #1C2620;
+    -modal-bar: #0F1411;
+    -favorite: #FFA000;
+    -text: #FFFFFF;
+    -text2: #93A39A;
+    -text2-focus: #D9E6DE;
+    -line: #2C3A31;
+    -warn: #F0B429;
+    -fx-background-color: -bg;
+    -fx-font-family: "Open Sans Light";
+    -fx-font-size: 15px;
+    -fx-text-fill: -text;
+    -fx-focus-color: transparent;
+    -fx-faint-focus-color: transparent;
+}
+
+.label { -fx-text-fill: -text; }
+.secondary { -fx-text-fill: -text2; }
+.warning-text { -fx-text-fill: -warn; -fx-font-size: 14px; }
+.accent-text { -fx-text-fill: -accent; }
+
+/* ------------------------------------------------------------ Botón base (Widget.Directo.Button) */
+.button {
+    -fx-background-color: -surface2;
+    -fx-background-radius: 0;
+    -fx-background-insets: 0;
+    -fx-text-fill: -text;
+    -fx-font-size: 15px;
+    -fx-padding: 0 14 0 12;
+    -fx-min-height: 46;
+    -fx-border-color: transparent;
+    -fx-border-width: 2;
+    -fx-cursor: hand;
+    -fx-graphic-text-gap: 10;
+    -fx-alignment: CENTER_LEFT;
+}
+.button:hover, .button:focused {
+    -fx-background-color: -focus-fill;
+    -fx-border-color: -accent;
+}
+.button:pressed { -fx-background-color: -focus-fill; -fx-border-color: -accent; }
+.button.selected { -fx-background-color: -selected-fill; }
+.button.selected:hover, .button.selected:focused { -fx-background-color: -focus-fill; -fx-border-color: -accent; }
+.button:disabled { -fx-opacity: 0.45; }
+
+/* Botón de la barra superior (46 px, como activity_main.xml) */
+.button.topbar-btn { -fx-min-height: 46; -fx-pref-height: 46; }
+
+/* Modo activo (aleatorio / repetir): el icono va en acento, el fondo no cambia */
+.button.mode-active { }
+
+/* ------------------------------------------------------------ Menú lateral (211 dp) */
+.nav { -fx-background-color: -surface; }
+.nav-logo-box {
+    -fx-min-height: 76;
+    -fx-pref-height: 76;
+    -fx-max-height: 76;
+    -fx-alignment: CENTER;
+    -fx-padding: 15 25 15 25;
+}
+.nav-scroll-body { -fx-padding: 14 0 12 0; }
+.nav-group {
+    -fx-text-fill: -text2;
+    -fx-font-size: 10.5px;
+    -fx-padding: 0 0 6 20;
+}
+.nav-side-tabs { -fx-padding: 0 0 8 0; }
+
+/* Pestaña / filtro (Widget.Directo.TabButton + selector_nav) */
+.button.tab-btn {
+    -fx-background-color: -item;
+    -fx-text-fill: -text;
+    -fx-font-size: 14px;
+    -fx-min-height: 40;
+    -fx-pref-height: 40;
+    -fx-padding: 0 8 0 8;
+    -fx-alignment: CENTER;
+}
+.button.tab-btn.selected {
+    -fx-background-color: -accent, -selected-fill;
+    -fx-background-insets: 0, 0 0 0 3;
+}
+.button.tab-btn:hover, .button.tab-btn:focused {
+    -fx-background-color: -focus-fill;
+    -fx-background-insets: 0;
+    -fx-border-color: -accent;
+}
+
+/* Sección del menú (Widget.Directo.NavButton): icono en bloque 1:1 pegado al borde */
+.nav-items { }
+.nav-divider {
+    -fx-background-color: rgba(255, 255, 255, 0.08);
+    -fx-min-height: 1;
+    -fx-pref-height: 1;
+    -fx-max-height: 1;
+}
+.button.nav-item {
+    -fx-background-color: -item;
+    -fx-text-fill: -text;
+    -fx-font-size: 14px;
+    -fx-padding: 0 14 0 0;
+    -fx-min-height: 36;
+    -fx-pref-height: 36;
+    -fx-max-height: 36;
+    -fx-graphic-text-gap: 0;
+    -fx-alignment: CENTER_LEFT;
+}
+.button.nav-item.selected {
+    -fx-background-color: -accent, -selected-fill;
+    -fx-background-insets: 0, 0 0 0 3;
+}
+.button.nav-item:hover, .button.nav-item:focused {
+    -fx-background-color: -focus-fill;
+    -fx-background-insets: 0;
+    -fx-border-color: -accent;
+}
+.nav-icon-box {
+    -fx-background-color: -index-bg;
+    -fx-min-width: 36;
+    -fx-pref-width: 36;
+    -fx-max-width: 36;
+    -fx-min-height: 36;
+    -fx-pref-height: 36;
+    -fx-max-height: 36;
+    -fx-alignment: CENTER;
+}
+.button.nav-item.selected .nav-icon-box,
+.button.nav-item:hover .nav-icon-box,
+.button.nav-item:focused .nav-icon-box { -fx-background-color: -accent; }
+.nav-item-text { -fx-font-size: 14px; -fx-text-fill: -text; }
+.nav-count { -fx-font-size: 13px; -fx-text-fill: -text2; }
+
+/* Tarjeta del reproductor 1:1 al pie del menú */
+.now-card { -fx-background-color: -bg; -fx-cursor: hand; -fx-border-color: transparent; -fx-border-width: 3; }
+.now-card:hover { -fx-border-color: -accent; }
+.now-card-scrim {
+    -fx-background-color: linear-gradient(to top, rgba(0,0,0,0.90) 0%, rgba(0,0,0,0.60) 50%, rgba(0,0,0,0) 100%);
+}
+.now-card-title { -fx-font-size: 15px; -fx-text-fill: -text; }
+.now-card-artist { -fx-font-size: 12px; -fx-text-fill: rgba(255,255,255,0.80); }
+.button.now-card-play {
+    -fx-background-color: rgba(0, 0, 0, 0.70);
+    -fx-min-width: 48; -fx-pref-width: 48; -fx-max-width: 48;
+    -fx-min-height: 40; -fx-pref-height: 40; -fx-max-height: 40;
+    -fx-padding: 0;
+    -fx-alignment: CENTER;
+}
+.button.now-card-play:hover { -fx-background-color: -focus-fill; -fx-border-color: -accent; }
+.now-card-progress-track { -fx-background-color: rgba(255,255,255,0.40); }
+.now-card-progress-fill { -fx-background-color: -accent; }
+
+/* ------------------------------------------------------------ Barra superior + línea de acento */
+.topbar {
+    -fx-min-height: 76;
+    -fx-pref-height: 76;
+    -fx-max-height: 76;
+    -fx-padding: 0 20 0 24;
+    -fx-alignment: CENTER_LEFT;
+}
+.topbar-title { -fx-font-size: 24px; -fx-text-fill: -text; }
+.topbar-sep {
+    -fx-background-color: rgba(255, 255, 255, 0.20);
+    -fx-min-width: 1; -fx-pref-width: 1; -fx-max-width: 1;
+    -fx-min-height: 30; -fx-pref-height: 30; -fx-max-height: 30;
+}
+.accent-line {
+    -fx-background-color: -accent;
+    -fx-min-height: 2; -fx-pref-height: 2; -fx-max-height: 2;
+}
+
+/* ------------------------------------------------------------ Contenido */
+.content-pane { -fx-padding: 14 20 0 20; }
+.content-header { -fx-padding: 0 0 10 0; -fx-spacing: 8; }
+.content-title { -fx-font-size: 24px; }
+.content-title-inline { -fx-font-size: 20px; }
+.content-subtitle { -fx-text-fill: -text2; -fx-font-size: 14px; }
+.placeholder {
+    -fx-text-fill: -text2;
+    -fx-font-size: 18px;
+    -fx-wrap-text: true;
+    -fx-text-alignment: CENTER;
+    -fx-alignment: CENTER;
+}
+.status-box { -fx-alignment: CENTER; -fx-spacing: 18; -fx-padding: 40 24 40 24; }
+
+/* ScrollPane plano, barra fina */
+.content-scroll {
+    -fx-background: -bg;
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-padding: 0;
+}
+.content-scroll > .viewport { -fx-background-color: transparent; }
+.scroll-bar:vertical, .scroll-bar:horizontal { -fx-background-color: transparent; -fx-pref-width: 8; }
+.scroll-bar .track { -fx-background-color: transparent; -fx-border-color: transparent; }
+.scroll-bar .thumb { -fx-background-color: #2C3A31; -fx-background-radius: 0; -fx-background-insets: 0 2 0 2; }
+.scroll-bar .thumb:hover { -fx-background-color: -accent; }
+.scroll-bar .increment-button, .scroll-bar .decrement-button { -fx-background-color: transparent; -fx-padding: 0; }
+.scroll-bar .increment-arrow, .scroll-bar .decrement-arrow { -fx-shape: ""; -fx-padding: 0; }
+
+/* ------------------------------------------------------------ Filas (item_song.xml / item_album.xml) */
+.list-container { -fx-padding: 0 0 8 0; -fx-spacing: 4; }
+.track-row-wrap { -fx-spacing: 4; -fx-alignment: CENTER_LEFT; }
+.row-index {
+    -fx-background-color: -index-bg;
+    -fx-text-fill: -text2;
+    -fx-font-size: 14px;
+    -fx-alignment: CENTER;
+    -fx-min-width: 56; -fx-pref-width: 56; -fx-max-width: 56;
+    -fx-min-height: 56; -fx-pref-height: 56; -fx-max-height: 56;
+}
+.track-row-wrap:hover > .row-index,
+.track-row-wrap.playing-row > .row-index { -fx-background-color: -accent; -fx-text-fill: -text; }
+.row-body {
+    -fx-background-color: -item;
+    -fx-min-height: 56; -fx-pref-height: 56; -fx-max-height: 56;
+    -fx-alignment: CENTER_LEFT;
+    -fx-cursor: hand;
+}
+/* El borde va encima de la carátula (primer plano), como selector_row_border */
+.row-border {
+    -fx-border-color: transparent;
+    -fx-border-width: 2;
+}
+.track-row-wrap.playing-row > .row-body { -fx-background-color: -selected-fill; }
+.track-row-wrap:hover > .row-body { -fx-background-color: -focus-fill; }
+.row-body:hover > .row-border { -fx-border-color: -accent; }
+.row-thumb {
+    -fx-background-color: -surface;
+    -fx-min-width: 56; -fx-pref-width: 56; -fx-max-width: 56;
+    -fx-min-height: 56; -fx-pref-height: 56; -fx-max-height: 56;
+    -fx-alignment: CENTER;
+}
+.button.row-action-btn {
+    -fx-background-color: -item;
+    -fx-min-width: 56; -fx-pref-width: 56; -fx-max-width: 56;
+    -fx-min-height: 56; -fx-pref-height: 56; -fx-max-height: 56;
+    -fx-padding: 0;
+    -fx-alignment: CENTER;
+}
+.track-row-wrap:hover > .button.row-action-btn { -fx-background-color: -focus-fill; }
+.track-row-wrap.playing-row > .button.row-action-btn { -fx-background-color: -selected-fill; }
+.track-row-wrap > .button.row-action-btn:hover { -fx-background-color: -focus-fill; -fx-border-color: -accent; }
+
+.track-title { -fx-font-size: 17px; -fx-text-fill: -text; }
+.track-meta { -fx-font-size: 13px; -fx-text-fill: -text2; }
+.track-row-wrap:hover .track-meta { -fx-text-fill: -text2-focus; }
+
+/* ------------------------------------------------------------ Buscador (geometría de las filas) */
+.search-bar { -fx-padding: 0 0 10 0; -fx-spacing: 4; -fx-alignment: CENTER_LEFT; }
+.search-field {
+    -fx-background-color: -surface2;
+    -fx-background-radius: 0;
+    -fx-background-insets: 0;
+    -fx-text-fill: -text;
+    -fx-prompt-text-fill: -text2;
+    -fx-font-size: 16px;
+    -fx-border-color: transparent;
+    -fx-border-width: 2;
+    -fx-padding: 0 12 0 12;
+    -fx-min-height: 56; -fx-pref-height: 56; -fx-max-height: 56;
+}
+.search-field:focused { -fx-background-color: -focus-fill; -fx-border-color: -accent; }
+.button.search-icon-btn {
+    -fx-background-color: -surface2;
+    -fx-min-width: 56; -fx-pref-width: 56; -fx-max-width: 56;
+    -fx-min-height: 56; -fx-pref-height: 56; -fx-max-height: 56;
+    -fx-padding: 0;
+    -fx-alignment: CENTER;
+}
+/* Búsquedas recientes: fondo del índice (selector_index_button) */
+.button.search-icon-btn.index-style { -fx-background-color: -index-bg; }
+.button.search-icon-btn:hover, .button.search-icon-btn:focused { -fx-background-color: -focus-fill; -fx-border-color: -accent; }
+
+/* ------------------------------------------------------------ Configuración (filas selector_card) */
+.settings-tabs { -fx-padding: 18 24 0 24; -fx-spacing: 8; }
+.settings-tabs .button.tab-btn { -fx-min-height: 44; -fx-pref-height: 44; -fx-font-size: 15px; }
+.settings-content { -fx-padding: 16 24 24 24; -fx-spacing: 8; }
+.settings-section { -fx-text-fill: -accent; -fx-font-size: 16px; -fx-font-weight: bold; -fx-padding: 12 0 0 0; }
+.setting-row {
+    -fx-background-color: -item;
+    -fx-padding: 12 14 12 14;
+    -fx-border-color: transparent;
+    -fx-border-width: 2;
+    -fx-spacing: 16;
+    -fx-alignment: CENTER_LEFT;
+}
+.setting-row.clickable { -fx-cursor: hand; }
+.setting-row.clickable:hover { -fx-background-color: -focus-fill; -fx-border-color: -accent; }
+.setting-title { -fx-font-size: 18px; -fx-text-fill: -text; }
+.setting-desc { -fx-font-size: 14px; -fx-text-fill: -text2; }
+.setting-row.clickable:hover .setting-desc { -fx-text-fill: -text2-focus; }
+.setting-value { -fx-font-size: 16px; -fx-text-fill: -accent; }
+.setting-sub {
+    -fx-background-color: -surface2;
+    -fx-padding: 0 0 0 14;
+    -fx-spacing: 10;
+    -fx-alignment: CENTER_LEFT;
+    -fx-min-height: 46;
+}
+
+/* Interruptor Metro (SwitchCompat de la TV) */
+.metro-switch {
+    -fx-background-color: #26302A;
+    -fx-border-color: -text2;
+    -fx-border-width: 2;
+    -fx-min-width: 44; -fx-pref-width: 44; -fx-max-width: 44;
+    -fx-min-height: 22; -fx-pref-height: 22; -fx-max-height: 22;
+}
+.metro-switch.on { -fx-background-color: -accent; -fx-border-color: -accent; }
+.metro-switch-knob {
+    -fx-background-color: -text2;
+    -fx-min-width: 12; -fx-pref-width: 12; -fx-max-width: 12;
+    -fx-min-height: 12; -fx-pref-height: 12; -fx-max-height: 12;
+}
+.metro-switch.on .metro-switch-knob { -fx-background-color: -text; }
+
+/* ------------------------------------------------------------ Modales (ui/Modals.java) */
+.modal-dim { -fx-background-color: rgba(0, 0, 0, 0.70); }
+.modal-card { -fx-background-color: -surface; }
+.modal-body { -fx-padding: 18 20 16 20; -fx-spacing: 0; }
+.modal-title { -fx-font-size: 19px; -fx-text-fill: -text; -fx-padding: 0 0 12 0; }
+.modal-text { -fx-font-size: 15px; -fx-text-fill: -text; -fx-line-spacing: 3; }
+.modal-bar {
+    -fx-background-color: -accent, -modal-bar;
+    -fx-background-insets: 0, 2 0 0 0;
+    -fx-padding: 14 16 12 16;
+    -fx-alignment: CENTER_LEFT;
+}
+.button.modal-btn {
+    -fx-min-width: 110;
+    -fx-min-height: 40; -fx-pref-height: 40; -fx-max-height: 40;
+    -fx-padding: 0 14 0 14;
+    -fx-alignment: CENTER;
+}
+.button.modal-option {
+    -fx-min-height: 42;
+    -fx-padding: 8 14 8 14;
+    -fx-alignment: CENTER_LEFT;
+    -fx-wrap-text: true;
+}
+.button.modal-option.current { -fx-text-fill: -accent; }
+.modal-field {
+    -fx-background-color: -surface2;
+    -fx-background-radius: 0;
+    -fx-background-insets: 0;
+    -fx-text-fill: -text;
+    -fx-prompt-text-fill: -text2;
+    -fx-font-size: 16px;
+    -fx-border-color: transparent;
+    -fx-border-width: 2;
+    -fx-padding: 12;
+}
+.modal-field:focused { -fx-background-color: -focus-fill; -fx-border-color: -accent; }
+.modal-scroll { -fx-background: -surface; -fx-background-color: transparent; -fx-padding: 0; }
+.modal-scroll > .viewport { -fx-background-color: transparent; }
+.modal-sep { -fx-background-color: -line; -fx-min-height: 1; -fx-pref-height: 1; -fx-max-height: 1; }
+
+/* Acerca de */
+.about-version { -fx-font-size: 16px; -fx-text-fill: -text2; }
+.about-license { -fx-font-size: 16px; -fx-text-fill: -text; }
+.about-disclaimer { -fx-font-size: 14px; -fx-text-fill: -text2; -fx-text-alignment: CENTER; }
+.about-heading { -fx-font-size: 18px; -fx-text-fill: -accent; -fx-font-weight: bold; }
+.about-body { -fx-font-size: 15px; -fx-text-fill: -text2; }
+.qr-caption { -fx-font-size: 12px; -fx-text-fill: -text; }
+.qr-url { -fx-font-size: 11px; -fx-text-fill: -text2; }
+
+/* ------------------------------------------------------------ Avisos (ui/Notice.java) */
+.notice-card {
+    -fx-background-color: rgba(19, 25, 21, 0.95);
+    -fx-border-color: -accent;
+    -fx-border-width: 1.5;
+    -fx-padding: 11 18 11 18;
+    -fx-font-size: 15px;
+    -fx-text-fill: -text;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.55), 18, 0, 0, 4);
+}
+
+/* Pista del botón con el cursor (player_hint): sustituye al tooltip del sistema */
+.tooltip {
+    -fx-background-color: rgba(19, 25, 21, 0.95);
+    -fx-background-radius: 0;
+    -fx-text-fill: -text;
+    -fx-font-family: "Open Sans Light";
+    -fx-font-size: 14px;
+    -fx-padding: 6 12 6 12;
+    -fx-effect: null;
+}
+
+/* ComboBox y CheckBox (quedan para casos puntuales) */
+.combo-box {
+    -fx-background-color: -surface2;
+    -fx-background-radius: 0;
+    -fx-border-color: -line;
+    -fx-border-width: 1;
+}
+.combo-box .list-cell { -fx-text-fill: -text; -fx-background-color: -surface2; }
+.combo-box-popup .list-view { -fx-background-color: -surface; -fx-border-color: -line; }
+.combo-box-popup .list-view .list-cell:hover { -fx-background-color: -focus-fill; }
+
+/* ------------------------------------------------------------ Barra inferior del reproductor */
+.player-bar {
+    -fx-background-color: -surface;
+    -fx-border-color: -line transparent transparent transparent;
+    -fx-border-width: 1 0 0 0;
+    -fx-padding: 8 18 8 18;
+}
+.bar-thumb {
+    -fx-background-color: -surface;
+    -fx-min-width: 48; -fx-pref-width: 48; -fx-max-width: 48;
+    -fx-min-height: 48; -fx-pref-height: 48; -fx-max-height: 48;
+    -fx-alignment: CENTER;
+    -fx-cursor: hand;
+}
+.button.transport-btn {
+    -fx-background-color: -surface2;
+    -fx-min-width: 40; -fx-pref-width: 40; -fx-max-width: 40;
+    -fx-min-height: 40; -fx-pref-height: 40; -fx-max-height: 40;
+    -fx-padding: 0;
+    -fx-alignment: CENTER;
+}
+.button.transport-btn.flat { -fx-background-color: transparent; }
+.button.transport-btn:hover, .button.transport-btn.flat:hover { -fx-background-color: -focus-fill; -fx-border-color: -accent; }
+
+/* Barra de progreso fina (ProgressBar de la TV): pista #33FFFFFF y relleno de acento */
+.slider .track {
+    -fx-background-color: rgba(255, 255, 255, 0.20);
+    -fx-background-radius: 0;
+    -fx-background-insets: 0;
+    -fx-pref-height: 4;
+}
+.slider .thumb {
+    -fx-background-color: -accent;
+    -fx-background-radius: 0;
+    -fx-background-insets: 0;
+    -fx-padding: 6 3 6 3;
+}
+.slider:hover .thumb { -fx-background-color: -text; }
+
+/* ------------------------------------------------------------ Reproductor a pantalla completa */
+.player-view { -fx-background-color: -bg; }
+.player-scrim { -fx-background-color: rgba(0, 0, 0, 0.65); }
+.player-art-panel { }
+.player-title { -fx-font-size: 20px; -fx-text-fill: -text; }
+.player-artist { -fx-font-size: 14px; -fx-text-fill: -text2; }
+.player-time { -fx-font-size: 14px; -fx-text-fill: -text2; }
+/* selector_player_icon: #66000000 en reposo; foco = relleno + borde de acento */
+.button.player-icon-btn {
+    -fx-background-color: rgba(0, 0, 0, 0.40);
+    -fx-min-width: 48; -fx-pref-width: 48; -fx-max-width: 48;
+    -fx-min-height: 48; -fx-pref-height: 48; -fx-max-height: 48;
+    -fx-padding: 0;
+    -fx-alignment: CENTER;
+}
+.button.player-back-btn { -fx-background-color: rgba(0, 0, 0, 0.40); -fx-min-height: 48; -fx-pref-height: 48; }
+.button.player-control-btn {
+    -fx-background-color: rgba(0, 0, 0, 0.40);
+    -fx-min-width: 56; -fx-pref-width: 56; -fx-max-width: 56;
+    -fx-min-height: 56; -fx-pref-height: 56; -fx-max-height: 56;
+    -fx-padding: 0;
+    -fx-alignment: CENTER;
+}
+.button.player-icon-btn:hover, .button.player-control-btn:hover, .button.player-back-btn:hover {
+    -fx-background-color: -focus-fill;
+    -fx-border-color: -accent;
+}
+.sleep-badge {
+    -fx-background-color: -accent;
+    -fx-text-fill: #000000;
+    -fx-font-size: 11px;
+    -fx-padding: 0 3 0 3;
+}
+.player-list-panel {
+    -fx-background-color: rgba(21, 27, 23, 0.90);
+    -fx-padding: 12 12 0 12;
+    -fx-spacing: 8;
+}
+.player-list-tabs { -fx-spacing: 4; }
+/* item_player_row.xml: índice en bloque + texto, sobre selector_card */
+.queue-item {
+    -fx-background-color: -item;
+    -fx-border-color: transparent;
+    -fx-border-width: 2;
+    -fx-cursor: hand;
+    -fx-alignment: CENTER_LEFT;
+}
+.queue-item:hover { -fx-background-color: -focus-fill; -fx-border-color: -accent; }
+.queue-item.playing-row { -fx-background-color: -accent, -selected-fill; -fx-background-insets: 0, 0 0 0 3; }
+.queue-item.playing-row:hover { -fx-background-color: -focus-fill; -fx-background-insets: 0; }
+.queue-index {
+    -fx-background-color: -index-bg;
+    -fx-text-fill: -text2;
+    -fx-font-size: 13px;
+    -fx-alignment: CENTER;
+    -fx-min-width: 36;
+    -fx-padding: 0 6 0 6;
+}
+.queue-item:hover .queue-index, .queue-item.playing-row .queue-index { -fx-background-color: -accent; -fx-text-fill: -text; }
+.queue-text { -fx-font-size: 15px; -fx-text-fill: -text; -fx-padding: 12 10 12 10; }
+
+/* ------------------------------------------------------------ Gestor de descargas */
+.manager-row {
+    -fx-background-color: -item;
+    -fx-padding: 10 14 10 14;
+    -fx-border-color: transparent;
+    -fx-border-width: 2;
+}
+.button.icon-btn {
+    -fx-background-color: -surface2;
+    -fx-min-width: 46; -fx-pref-width: 46; -fx-max-width: 46;
+    -fx-padding: 0;
+    -fx-alignment: CENTER;
+}

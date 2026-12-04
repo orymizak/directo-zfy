@@ -10,7 +10,7 @@ import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.directozfy.R;
-import com.directozfy.online.OnlineTrack;
+import com.directozfy.core.online.OnlineTrack;
 
 import java.util.ArrayList;
 import java.util.List;

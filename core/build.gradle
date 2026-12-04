@@ -1,0 +1,24 @@
+plugins {
+    id 'java-library'
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+dependencies {
+    api 'androidx.annotation:annotation:1.6.0'
+    api 'com.squareup.okhttp3:okhttp:4.12.0'
+    api 'org.slf4j:slf4j-api:2.0.16'
+    // librespot (mismo switch que :app, ver settings.gradle)
+    if (project.findProperty('librespotLocal') == 'true') {
+        api 'xyz.gianlu.librespot:librespot-lib:1.6.6-SNAPSHOT'
+    } else {
+        api 'com.github.orymizak.librespot-java:librespot-lib:74afb47d9d507e3cfbe4e6ceb22addb902912e3e'
+    }
+    // org.json lo da Android; en JVM (escritorio, pruebas) se añade el artefacto en esos módulos.
+    compileOnly 'org.json:json:20240303'
+    testImplementation 'org.json:json:20240303'
+    testImplementation 'junit:junit:4.13.2'
+}

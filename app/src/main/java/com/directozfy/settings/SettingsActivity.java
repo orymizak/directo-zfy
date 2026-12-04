@@ -482,7 +482,7 @@ public class SettingsActivity extends AppCompatActivity {
                     return name;
             }
         }
-        if (mgr.getSessionState() == SpotifySessionManager.SessionState.RECONNECTING) {
+        if (mgr.getSessionState() == com.directozfy.core.spotify.SessionKeeper.SessionState.RECONNECTING) {
             return getString(R.string.settings_spotify_reconnecting);
         }
         if (mgr.hasStoredCredentials()) {
@@ -800,14 +800,14 @@ public class SettingsActivity extends AppCompatActivity {
         // Fotos de la Portada dinámica: el reproductor no lleva texto encima, así que el crédito
         // de cada foto mostrada (autor · licencia · archivo) va aquí.
         col.addView(text(R.string.about_photos_title, 18, R.color.accent, true), margin(0, 16, 0, 0));
-        java.util.List<com.directozfy.online.ArtistImages.Image> shown =
-                com.directozfy.online.ArtistImages.shown();
+        java.util.List<com.directozfy.core.online.ArtistImages.Image> shown =
+                com.directozfy.core.online.ArtistImages.shown();
         StringBuilder sb = new StringBuilder(getString(R.string.about_photos_body));
         if (shown.isEmpty()) {
             sb.append("\n\n").append(getString(R.string.about_photos_none));
         } else {
             sb.append("\n");
-            for (com.directozfy.online.ArtistImages.Image img : shown) {
+            for (com.directozfy.core.online.ArtistImages.Image img : shown) {
                 sb.append("\n• ").append(img.author.isEmpty() ? "?" : img.author)
                         .append(" · ").append(img.license.isEmpty() ? "?" : img.license)
                         .append(" · ").append(img.file);

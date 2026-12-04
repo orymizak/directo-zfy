@@ -1,11 +1,16 @@
 package com.directozfy.online;
 
+import com.directozfy.core.online.OnlineTrack;
+import com.directozfy.spotify.SpotifySessionManager;
+import com.directozfy.core.online.OnlineSearchProvider;
+import com.directozfy.core.online.SearchThrottle;
+
 import android.content.Context;
 
 import androidx.annotation.NonNull;
 
 import com.directozfy.settings.AppSettings;
-import com.directozfy.spotify.SpotifySearchProvider;
+import com.directozfy.core.spotify.SpotifySearchProvider;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -51,8 +56,12 @@ public class OnlineSearchCoordinator {
     private final ExecutorService executor;
     private final boolean ownsExecutor;
 
+    /** Texto de la interfaz para un 429 (lo pone la app; core solo lanza {@code RateLimitedException}). */
+    private String rateLimitedText = "";
+
     public OnlineSearchCoordinator(@NonNull Context context) {
         this(new AppSettings(context), createDefaultProviders(context), null);
+        this.rateLimitedText = context.getString(com.directozfy.R.string.online_search_limited);
     }
 
     public OnlineSearchCoordinator(@NonNull AppSettings settings,
@@ -80,7 +89,7 @@ public class OnlineSearchCoordinator {
 
     @NonNull
     public static List<OnlineSearchProvider> createDefaultProviders(@NonNull Context context) {
-        return Collections.singletonList(new SpotifySearchProvider(context));
+        return Collections.singletonList(new SpotifySearchProvider(SpotifySessionManager.getInstance(context)));
     }
 
     /** {@code true} si hay más de un proveedor: solo entonces tiene sentido "otro proveedor". */
@@ -145,7 +154,9 @@ public class OnlineSearchCoordinator {
             list.addAll(executor.submit(() -> provider.search(query, offset))
                     .get(PROVIDER_TIMEOUT_SECONDS, TimeUnit.SECONDS));
         } catch (Exception e) {
-            String msg = e.getCause() != null ? e.getCause().getMessage() : e.getMessage();
+            Throwable root = e.getCause() != null ? e.getCause() : e;
+            String msg = root instanceof com.directozfy.core.spotify.RateLimitedException
+                    && !rateLimitedText.isEmpty() ? rateLimitedText : root.getMessage();
             if (msg == null || msg.trim().isEmpty()) msg = e.getClass().getSimpleName();
             String name = provider.getDisplayName();
             errors.add(name.isEmpty() ? msg : name + ": " + msg);

@@ -20,4 +20,6 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "directo-zfy"
+include ':core'
 include ':app'
+include ':desktop'

@@ -12,7 +12,7 @@ import android.os.Build;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.directozfy.online.HttpClientProvider;
+import com.directozfy.core.online.HttpClientProvider;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -188,7 +188,7 @@ public final class UpdateInstaller {
     @NonNull
     private static String fetchText(@NonNull String url) throws IOException {
         Request request = new Request.Builder().url(url)
-                .header("User-Agent", HttpClientProvider.USER_AGENT).get().build();
+                .header("User-Agent", HttpClientProvider.userAgent()).get().build();
         try (Response response = HttpClientProvider.getSharedClient().newCall(request).execute()) {
             if (!response.isSuccessful()) throw new IOException("HTTP " + response.code());
             ResponseBody rb = response.body();
@@ -202,7 +202,7 @@ public final class UpdateInstaller {
     private static String download(@NonNull String url, @NonNull File target, long expectedSize,
                                    @NonNull Progress progress) throws IOException {
         Request request = new Request.Builder().url(url)
-                .header("User-Agent", HttpClientProvider.USER_AGENT).get().build();
+                .header("User-Agent", HttpClientProvider.userAgent()).get().build();
         try (Response response = HttpClientProvider.getSharedClient().newCall(request).execute()) {
             if (!response.isSuccessful()) throw new IOException("HTTP " + response.code());
             ResponseBody rb = response.body();

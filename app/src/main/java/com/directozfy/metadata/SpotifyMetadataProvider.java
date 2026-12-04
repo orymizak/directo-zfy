@@ -5,8 +5,8 @@ import android.content.Context;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.directozfy.online.OnlineTrack;
-import com.directozfy.spotify.SpotifySearchProvider;
+import com.directozfy.core.online.OnlineTrack;
+import com.directozfy.core.spotify.SpotifySearchProvider;
 import com.directozfy.spotify.SpotifySessionManager;
 
 import java.util.List;
@@ -23,7 +23,7 @@ public final class SpotifyMetadataProvider implements MetadataProvider {
 
     public SpotifyMetadataProvider(@NonNull Context context) {
         this.appContext = context.getApplicationContext();
-        this.searchProvider = new SpotifySearchProvider(this.appContext);
+        this.searchProvider = new SpotifySearchProvider(com.directozfy.spotify.SpotifySessionManager.getInstance(this.appContext));
     }
 
     @NonNull
@@ -63,7 +63,7 @@ public final class SpotifyMetadataProvider implements MetadataProvider {
         String query = (cleanArtist != null ? cleanArtist + " " : "")
                 + (cleanTitle != null ? cleanTitle : "");
         // Comparte el ritmo de las búsquedas del usuario: si toca esperar, se reintenta más tarde.
-        if (com.directozfy.online.SearchThrottle.get().waitMs() > 0) {
+        if (com.directozfy.core.online.SearchThrottle.get().waitMs() > 0) {
             throw new java.io.IOException("search throttled");
         }
         List<OnlineTrack> tracks = searchProvider.search(query.trim(), 0);

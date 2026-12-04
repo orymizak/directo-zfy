@@ -1,0 +1,206 @@
+plugins {
+    id 'application'
+    id 'org.openjfx.javafxplugin' version '0.1.0'
+}
+
+def desktopVersion = (project.findProperty('appVersion') ?: '1.1.0').toString()
+version = desktopVersion
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+javafx {
+    version = '21.0.5'
+    modules = ['javafx.controls']
+}
+
+// --- FFmpeg incluido (JAVE2 nativebin, GPL-3.0, Maven Central) ---
+def hostOsName = System.getProperty('os.name').toLowerCase(Locale.ROOT)
+def hostOsArch = System.getProperty('os.arch').toLowerCase(Locale.ROOT)
+def isMac = hostOsName.contains('mac')
+def isWin = hostOsName.contains('win')
+def isArm64 = hostOsArch.contains('aarch64') || hostOsArch.contains('arm64')
+
+def defaultFfmpegTarget = isMac
+        ? (isArm64 ? 'osxm1' : 'osx64')
+        : (isWin ? 'win64' : (isArm64 ? 'linux-arm64' : 'linux64'))
+def ffmpegTarget = (project.findProperty('ffmpegTarget') ?: defaultFfmpegTarget).toString()
+def ffmpegExeName = ffmpegTarget.startsWith('win') ? 'ffmpeg.exe' : 'ffmpeg'
+
+configurations {
+    bundledFfmpeg {
+        canBeConsumed = false
+        canBeResolved = true
+        transitive = false
+    }
+}
+
+tasks.named('run') {
+    if (project.hasProperty('snapshot')) systemProperty 'directozfy.snapshot', project.property('snapshot')
+    if (project.hasProperty('section')) systemProperty 'directozfy.section', project.property('section')
+    if (project.hasProperty('snapshotDelay')) systemProperty 'directozfy.snapshotDelay', project.property('snapshotDelay')
+    if (project.hasProperty('dataDir')) systemProperty 'directozfy.dataDir', project.property('dataDir')
+    systemProperty 'directozfy.version', desktopVersion
+}
+
+application {
+    // Lanzador sin Application: permite arrancar desde el classpath (jlink/jpackage lo usan igual).
+    mainClass = 'com.directozfy.desktop.Main'
+}
+
+dependencies {
+    implementation project(':core')
+    // En la TV org.json lo da Android; en el escritorio se añade el artefacto.
+    implementation 'org.json:json:20240303'
+    // QR del repositorio en "Acerca de" (Apache-2.0, la misma versión que la TV).
+    implementation 'com.google.zxing:core:3.5.3'
+    runtimeOnly 'org.slf4j:slf4j-simple:2.0.16'
+    testImplementation 'junit:junit:4.13.2'
+    // Binario estático de FFmpeg (GPL-3.0) empaquetado con jpackage; no entra en el classpath.
+    bundledFfmpeg "ws.schild:jave-nativebin-${ffmpegTarget}:4.2.0"
+}
+
+// Extrae el ejecutable ffmpeg del jar jave-nativebin-* a build/bundled-ffmpeg/bin/ffmpeg[.exe]
+def bundledFfmpegDir = layout.buildDirectory.dir('bundled-ffmpeg')
+def bundledFfmpegBinDir = layout.buildDirectory.dir('bundled-ffmpeg/bin')
+
+tasks.register('extractBundledFfmpeg') {
+    group = 'distribution'
+    description = "Extrae el binario ffmpeg de ws.schild:jave-nativebin-${ffmpegTarget}:4.2.0"
+    inputs.files(configurations.bundledFfmpeg)
+    outputs.dir(bundledFfmpegDir)
+    doLast {
+        def outDir = bundledFfmpegBinDir.get().asFile
+        outDir.mkdirs()
+        def destFile = new File(outDir, ffmpegExeName)
+        def jarFile = configurations.bundledFfmpeg.singleFile
+        def extracted = false
+        zipTree(jarFile).matching { include 'ws/schild/jave/nativebin/ffmpeg*' }.each { f ->
+            destFile.bytes = f.bytes
+            destFile.setExecutable(true, false)
+            extracted = true
+        }
+        if (!extracted) {
+            throw new GradleException("No se encontró binario ffmpeg dentro de ${jarFile.name}")
+        }
+    }
+}
+
+// Prepara el directorio --input de jpackage: todos los jars + bin/ffmpeg[.exe]
+def jpackageInputDir = layout.buildDirectory.dir('jpackage-input')
+
+tasks.register('prepareJpackageInput', Sync) {
+    group = 'distribution'
+    description = 'Reúne los JARs de ejecución y el binario ffmpeg incluido para jpackage'
+    dependsOn tasks.named('jar'), tasks.named('extractBundledFfmpeg')
+    into jpackageInputDir
+    from(tasks.named('jar'))
+    from(configurations.runtimeClasspath)
+    from(bundledFfmpegDir) {
+        include 'bin/**'
+    }
+}
+
+// Runtime JRE mínimo con jlink (sin depender de plugins externos)
+def runtimeImageDir = layout.buildDirectory.dir('runtime-image')
+def javaHome = System.getProperty('java.home')
+def jlinkBin = new File(javaHome, isWin ? 'bin/jlink.exe' : 'bin/jlink').absolutePath
+def jpackageBin = new File(javaHome, isWin ? 'bin/jpackage.exe' : 'bin/jpackage').absolutePath
+
+tasks.register('buildRuntimeImage', Exec) {
+    group = 'distribution'
+    description = 'Genera una imagen JRE reducida con jlink para empaquetar con jpackage'
+    outputs.dir(runtimeImageDir)
+    doFirst {
+        delete(runtimeImageDir)
+    }
+    commandLine(
+            jlinkBin,
+            '--add-modules', [
+                    'java.base',
+                    'java.desktop',
+                    'java.logging',
+                    'java.management',
+                    'java.naming',
+                    'java.prefs',
+                    'java.scripting',
+                    'java.sql',
+                    'java.xml',
+                    'jdk.charsets',
+                    'jdk.crypto.ec',
+                    'jdk.unsupported'
+            ].join(','),
+            '--strip-debug',
+            '--no-header-files',
+            '--no-man-pages',
+            '--compress=2',
+            '--output', runtimeImageDir.get().asFile.absolutePath
+    )
+}
+
+def jpackageOutDir = layout.buildDirectory.dir('jpackage')
+
+def registerJpackageTask = { String taskName, String defaultType, String desc ->
+    tasks.register(taskName, Exec) {
+        group = 'distribution'
+        description = desc
+        dependsOn tasks.named('prepareJpackageInput'), tasks.named('buildRuntimeImage')
+        inputs.dir(jpackageInputDir)
+        inputs.dir(runtimeImageDir)
+        inputs.dir(file('packaging'))
+        inputs.property('desktopVersion', desktopVersion)
+        outputs.dir(jpackageOutDir)
+        doFirst {
+            delete(jpackageOutDir)
+            jpackageOutDir.get().asFile.mkdirs()
+
+            def pkgType = (project.findProperty('jpackageType') ?: defaultType).toString()
+            def mainJarName = tasks.named('jar').get().archiveFileName.get()
+
+            def cmd = [
+                    jpackageBin,
+                    '--type', pkgType,
+                    '--name', 'Directo Zfy',
+                    '--app-version', desktopVersion,
+                    '--vendor', 'Directo Zfy',
+                    '--description', 'Reproductor de música local y online (Spotify) con soporte de descargas.',
+                    '--copyright', 'Copyright (c) 2026 Directo Zfy — GPL-3.0',
+                    '--runtime-image', runtimeImageDir.get().asFile.absolutePath,
+                    '--input', jpackageInputDir.get().asFile.absolutePath,
+                    '--main-jar', mainJarName,
+                    '--main-class', 'com.directozfy.desktop.Main',
+                    '--dest', jpackageOutDir.get().asFile.absolutePath,
+                    '--java-options', "-Ddirectozfy.ffmpeg=\$APPDIR/bin/${ffmpegExeName}",
+                    '--java-options', "-Ddirectozfy.version=${desktopVersion}"
+            ]
+
+            if (isMac) {
+                def icns = file('packaging/icon.icns')
+                if (icns.exists()) cmd += ['--icon', icns.absolutePath]
+                cmd += ['--java-options', '-Dapple.awt.enableTemplateImages=true']
+                cmd += ['--mac-package-identifier', 'com.directozfy.desktop']
+                cmd += ['--mac-package-name', 'Directo Zfy']
+            } else if (isWin) {
+                def ico = file('packaging/icon.ico')
+                if (ico.exists()) cmd += ['--icon', ico.absolutePath]
+                if (pkgType != 'app-image') {
+                    cmd += ['--win-dir-chooser', '--win-menu', '--win-shortcut', '--win-menu-group', 'Directo Zfy']
+                }
+            } else {
+                def png = file('src/main/resources/icon.png')
+                if (png.exists()) cmd += ['--icon', png.absolutePath]
+                if (pkgType != 'app-image') {
+                    cmd += ['--linux-package-name', 'directo-zfy', '--linux-shortcut', '--linux-menu-group', 'AudioVideo;Audio;Player;']
+                }
+            }
+
+            commandLine(cmd)
+        }
+    }
+}
+
+def defaultInstallerType = isMac ? 'dmg' : (isWin ? 'msi' : 'deb')
+registerJpackageTask('jpackageAppImage', 'app-image', 'Empaqueta la aplicación portátil (app-image) con jpackage')
+registerJpackageTask('jpackageInstaller', defaultInstallerType, "Genera el instalador nativo (${defaultInstallerType}) con jpackage")

@@ -4,7 +4,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.directozfy.BuildConfig;
-import com.directozfy.online.HttpClientProvider;
+import com.directozfy.core.online.HttpClientProvider;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -70,7 +70,7 @@ public final class UpdateChecker {
                 .url(API_URL)
                 .header("Accept", "application/vnd.github+json")
                 .header("X-GitHub-Api-Version", "2022-11-28")
-                .header("User-Agent", HttpClientProvider.USER_AGENT)
+                .header("User-Agent", HttpClientProvider.userAgent())
                 .get()
                 .build();
         try (Response response = HttpClientProvider.getSharedClient().newCall(request).execute()) {

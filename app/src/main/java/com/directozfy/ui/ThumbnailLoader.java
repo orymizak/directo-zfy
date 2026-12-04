@@ -17,7 +17,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.directozfy.R;
-import com.directozfy.online.HttpClientProvider;
+import com.directozfy.core.online.HttpClientProvider;
 
 import java.io.InputStream;
 import java.util.Collections;
@@ -358,7 +358,7 @@ public final class ThumbnailLoader {
         // Comprobado el 01-12-2026: "okhttp/4.12.0" → 403; el de la app → 200.
         okhttp3.HttpUrl parsed = okhttp3.HttpUrl.parse(url);
         if (parsed != null && parsed.host().endsWith("wikimedia.org")) {
-            rb.header("User-Agent", com.directozfy.online.HttpClientProvider.USER_AGENT);
+            rb.header("User-Agent", com.directozfy.core.online.HttpClientProvider.userAgent());
         }
         Request req = rb.build();
         try (Response resp = HttpClientProvider.getSharedClient().newCall(req).execute()) {

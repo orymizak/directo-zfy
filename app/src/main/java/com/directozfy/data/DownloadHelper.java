@@ -1,5 +1,9 @@
 package com.directozfy.data;
 
+import com.directozfy.core.data.AudioTagger;
+import com.directozfy.core.data.DownloadNames;
+import com.directozfy.core.data.DownloadQueue;
+
 import android.os.Environment;
 import android.util.Log;
 
@@ -30,148 +34,13 @@ public final class DownloadHelper {
 
     private static final String TAG = "DownloadHelper";
     public static final String DIR_NAME = "directo-zfy";
-    private static final int BUFFER_SIZE = 8192;
-    private static final int CONNECT_TIMEOUT = 15_000;
-    private static final int READ_TIMEOUT = 60_000;
-    private static final String USER_AGENT =
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-                    + "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
-    static final String[] AUDIO_EXTS = {"m4a", "mp3", "opus", "ogg", "webm", "flac", "wav", "aac"};
+    static final String[] AUDIO_EXTS = DownloadNames.AUDIO_EXTS;
+    private DownloadHelper() {}
 
     public interface ProgressListener {
         void onProgress(int percent);
         void onComplete(@NonNull File file);
         void onError(@NonNull String error);
-    }
-
-    /** Estado de una descarga, para el gestor de descargas en curso. */
-    public static final class Active {
-        @NonNull public final String key;
-        @NonNull public final String title;
-        public volatile int percent = -2; // -2 = en espera, -1 = preparando (extrayendo la fuente)
-        /** Pausada desde el gestor: la conexión se cierra y se retoma con Range al reanudar. */
-        public volatile boolean paused = false;
-        /** Cancelada desde el gestor: se borra lo descargado y no se guarda nada. */
-        public volatile boolean cancelled = false;
-        /** La tarea ya empezó (salió de la cola de espera). */
-        volatile boolean started = false;
-
-        Active(@NonNull String key, @NonNull String title) {
-            this.key = key;
-            this.title = title;
-        }
-    }
-
-    private static final Map<String, Active> ACTIVE = new LinkedHashMap<>();
-
-    /**
-     * Cola de descargas del proceso (no de la actividad): antes era de MainActivity y se apagaba
-     * con shutdownNow() al recrearla (cambio de tamaño de interfaz, salir de la app). Las tareas
-     * en espera se descartaban sin llamar a end() y la descarga quedaba "en curso" para siempre
-     * (al reintentar: "ya se está descargando"), sin nada en progreso. Dos a la vez como máximo.
-     */
-    private static final java.util.concurrent.ExecutorService EXECUTOR =
-            java.util.concurrent.Executors.newFixedThreadPool(2);
-
-    private DownloadHelper() {}
-
-    /** Encola una tarea de descarga (ver {@link #claim}/{@link #end(Active)}). */
-    public static void execute(@NonNull Runnable task) {
-        EXECUTOR.execute(task);
-    }
-
-    /** Registra una descarga; devuelve null si esa clave ya se está descargando. */
-    @Nullable
-    public static synchronized Active begin(@NonNull String key, @NonNull String title) {
-        if (ACTIVE.containsKey(key)) return null;
-        Active a = new Active(key, title);
-        ACTIVE.put(key, a);
-        return a;
-    }
-
-    /**
-     * La tarea empieza: false si mientras esperaba se canceló (o la quitaron), y entonces no
-     * debe hacer nada.
-     */
-    public static synchronized boolean claim(@NonNull Active a) {
-        if (ACTIVE.get(a.key) != a || a.cancelled) {
-            if (ACTIVE.get(a.key) == a) ACTIVE.remove(a.key);
-            return false;
-        }
-        a.started = true;
-        a.percent = -1;
-        return true;
-    }
-
-    public static synchronized boolean isActive(@NonNull String key) {
-        return ACTIVE.containsKey(key);
-    }
-
-    public static synchronized int activeCount() {
-        return ACTIVE.size();
-    }
-
-    public static synchronized void setPercent(@NonNull String key, int percent) {
-        Active a = ACTIVE.get(key);
-        if (a != null) a.percent = percent;
-    }
-
-    /** Mensaje de error que indica que la descarga se canceló (no es un fallo). */
-    public static final String CANCELLED = "__cancelled__";
-
-    /** Pausa o reanuda; devuelve el estado nuevo (true = en pausa). */
-    public static synchronized boolean togglePause(@NonNull String key) {
-        Active a = ACTIVE.get(key);
-        if (a == null) return false;
-        a.paused = !a.paused;
-        return a.paused;
-    }
-
-    /** Cancela; si aún estaba en espera, sale ya de la lista (su tarea no hará nada). */
-    public static synchronized void cancel(@NonNull String key) {
-        Active a = ACTIVE.get(key);
-        if (a == null) return;
-        a.cancelled = true;
-        if (!a.started) ACTIVE.remove(key);
-    }
-
-    public static synchronized boolean isCancelled(@NonNull String key) {
-        Active a = ACTIVE.get(key);
-        return a != null && a.cancelled;
-    }
-
-    @Nullable
-    private static synchronized Active get(@Nullable String key) {
-        return key == null ? null : ACTIVE.get(key);
-    }
-
-    /** Espera mientras esté en pausa; lanza {@link Cancelled} si se cancela. */
-    private static void waitWhilePaused(@Nullable Active a) throws Cancelled {
-        if (a == null) return;
-        while (a.paused && !a.cancelled) {
-            try {
-                Thread.sleep(250);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                throw new Cancelled();
-            }
-        }
-        if (a.cancelled) throw new Cancelled();
-    }
-
-    private static final class Cancelled extends IOException {
-        Cancelled() { super(CANCELLED); }
-    }
-
-    /** Fin de la descarga: solo quita la entrada si sigue siendo esa misma. */
-    public static synchronized void end(@NonNull Active a) {
-        if (ACTIVE.get(a.key) == a) ACTIVE.remove(a.key);
-        invalidateDownloaded();
-    }
-
-    @NonNull
-    public static synchronized List<Active> getActive() {
-        return new ArrayList<>(ACTIVE.values());
     }
 
     // ---- ¿Ya descargada? (para pintar en verde el botón de descarga) ----
@@ -267,12 +136,11 @@ public final class DownloadHelper {
                                 @Nullable String tagTitle,
                                 @Nullable String tagArtist,
                                 @NonNull ProgressListener listener) {
-        HttpURLConnection conn = null;
         File dest = null;
         File partial = null;
         boolean copying = false;
         try {
-            String ext = guessExtension(format, streamUrl);
+            String ext = DownloadNames.guessExtension(format, streamUrl);
             String base = sanitizeFileName(title);
             File destDir = getDownloadDir();
             dest = new File(destDir, base + "." + ext);
@@ -284,59 +152,8 @@ public final class DownloadHelper {
             if (!tmpDir.exists()) tmpDir.mkdirs();
             partial = new File(tmpDir, base + "." + ext);
 
-            Active state = get(key);
-            long total = -1;
-            long downloaded = 0;
-            int lastPercent = -1;
-            // Bucle de conexiones: una pausa cierra la conexión (si no, el servidor la cortaría)
-            // y al reanudar se pide el resto con Range. Si el servidor no admite Range, se
-            // vuelve a empezar desde cero.
-            while (true) {
-                waitWhilePaused(state);
-                conn = (HttpURLConnection) new URL(streamUrl).openConnection();
-                conn.setConnectTimeout(CONNECT_TIMEOUT);
-                conn.setReadTimeout(READ_TIMEOUT);
-                conn.setRequestProperty("User-Agent", USER_AGENT);
-                if (downloaded > 0) conn.setRequestProperty("Range", "bytes=" + downloaded + "-");
-                conn.connect();
-
-                int code = conn.getResponseCode();
-                if (code != 200 && code != 206) {
-                    listener.onError("HTTP " + code);
-                    if (partial.exists()) partial.delete();
-                    return;
-                }
-                if (downloaded > 0 && code == 200) downloaded = 0; // sin Range: desde el principio
-                long length = conn.getContentLength();
-                if (total < 0 && length > 0) total = downloaded + length;
-
-                boolean pausedNow = false;
-                try (InputStream in = new BufferedInputStream(conn.getInputStream(), BUFFER_SIZE);
-                     OutputStream out = new FileOutputStream(partial, downloaded > 0)) {
-                    byte[] buf = new byte[BUFFER_SIZE];
-                    int read;
-                    while ((read = in.read(buf)) != -1) {
-                        if (state != null && state.cancelled) throw new Cancelled();
-                        out.write(buf, 0, read);
-                        downloaded += read;
-                        if (total > 0) {
-                            int percent = (int) (downloaded * 100 / total);
-                            if (percent != lastPercent) {
-                                lastPercent = percent;
-                                listener.onProgress(percent);
-                            }
-                        }
-                        if (state != null && state.paused) {
-                            pausedNow = true;
-                            break;
-                        }
-                    }
-                }
-                conn.disconnect();
-                conn = null;
-                if (!pausedNow) break;
-            }
-            if (state != null && state.cancelled) throw new Cancelled();
+            DownloadQueue.Active state = DownloadQueue.get(key);
+            DownloadQueue.downloadStream(streamUrl, partial, state, listener::onProgress);
             // Carátula (JPEG cuadrado): aparte en covers/ y, si el formato lo permite,
             // dentro del propio archivo junto con título y artista.
             byte[] cover = thumbnailUrl != null && !thumbnailUrl.isEmpty() ? fetchCoverJpeg(thumbnailUrl) : null;
@@ -368,8 +185,6 @@ public final class DownloadHelper {
             // Copia interrumpida: no dejar un archivo incompleto en Music/.
             if (copying && dest != null) dest.delete();
             listener.onError(e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName());
-        } finally {
-            if (conn != null) conn.disconnect();
         }
     }
 
@@ -386,7 +201,7 @@ public final class DownloadHelper {
     @Nullable
     public static byte[] fetchCoverJpeg(@NonNull String url) {
         okhttp3.Request req = new okhttp3.Request.Builder().url(url).build();
-        try (okhttp3.Response resp = com.directozfy.online.HttpClientProvider.getSharedClient().newCall(req).execute()) {
+        try (okhttp3.Response resp = com.directozfy.core.online.HttpClientProvider.getSharedClient().newCall(req).execute()) {
             okhttp3.ResponseBody body = resp.body();
             if (!resp.isSuccessful() || body == null) {
                 Log.w(TAG, "Cover HTTP " + resp.code());
@@ -416,13 +231,7 @@ public final class DownloadHelper {
      */
     @NonNull
     public static String[] parseDownloadName(@NonNull String base) {
-        // Las descargas se guardan como "<artista> - <título>" (downloadNames en MainActivity).
-        // Se corta en el primer " - ": un título puede traer " - Remastered 2011", un artista no.
-        int first = base.indexOf(" - ");
-        if (first > 0 && first + 3 < base.length()) {
-            return new String[]{base.substring(first + 3).trim(), base.substring(0, first).trim()};
-        }
-        return new String[]{base.trim(), ""};
+        return DownloadNames.parseDownloadName(base);
     }
 
     /** {título, artista}: "Artista - Título (Official…)" → título y artista limpios. */
@@ -515,35 +324,7 @@ public final class DownloadHelper {
     }
 
     @NonNull
-    private static String guessExtension(@Nullable String format, @NonNull String url) {
-        if (format != null) {
-            String lower = format.toLowerCase(Locale.ROOT);
-            if (lower.contains("m4a") || lower.contains("aac")) return "m4a";
-            if (lower.contains("mp3") || lower.contains("mpeg")) return "mp3";
-            if (lower.contains("opus")) return "opus";
-            if (lower.contains("ogg") || lower.contains("vorbis")) return "ogg";
-            if (lower.contains("webm")) return "webm";
-            if (lower.contains("flac")) return "flac";
-            if (lower.contains("wav")) return "wav";
-        }
-        String path = url.split("\\?")[0];
-        int dot = path.lastIndexOf('.');
-        if (dot >= 0) {
-            String ext = path.substring(dot + 1).toLowerCase(Locale.ROOT);
-            if (ext.length() <= 5 && ext.matches("[a-z0-9]+")) {
-                return ext;
-            }
-        }
-        return "m4a";
-    }
-
-    @NonNull
     public static String sanitizeFileName(@NonNull String name) {
-        String safe = name.replaceAll("[/\\\\:*?\"<>|]", "_")
-                .replaceAll("\\s+", " ")
-                .trim();
-        if (safe.isEmpty()) safe = "audio";
-        if (safe.length() > 120) safe = safe.substring(0, 120).trim();
-        return safe;
+        return DownloadNames.sanitizeFileName(name);
     }
 }

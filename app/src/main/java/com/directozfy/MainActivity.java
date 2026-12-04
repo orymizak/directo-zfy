@@ -1,5 +1,7 @@
 package com.directozfy;
 
+import com.directozfy.core.online.SearchThrottle;
+
 import android.Manifest;
 import android.content.ActivityNotFoundException;
 import android.content.BroadcastReceiver;
@@ -57,10 +59,10 @@ import com.directozfy.library.LibraryScanner;
 import com.directozfy.library.UsbStorageHelper;
 import com.directozfy.metadata.MetadataRepository;
 import com.directozfy.model.Song;
-import com.directozfy.online.ExtractedSource;
+import com.directozfy.core.online.ExtractedSource;
 import com.directozfy.online.OnlineSearchCoordinator;
-import com.directozfy.online.OnlineSourceExtractor;
-import com.directozfy.online.OnlineTrack;
+import com.directozfy.core.online.OnlineSourceExtractor;
+import com.directozfy.core.online.OnlineTrack;
 import com.directozfy.player.PlayerController;
 import com.directozfy.settings.AppSettings;
 import com.directozfy.settings.SettingsActivity;
@@ -156,7 +158,7 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
     private View sectionLibraryLabel;
     /** Menú en "Remoto" (solo si lo online está activado). */
     private boolean remoteSide = false;
-    private com.directozfy.spotify.SpotifyLibrary spotifyLibrary;
+    private com.directozfy.core.spotify.SpotifyLibrary spotifyLibrary;
     private final ExecutorService remoteExecutor = Executors.newSingleThreadExecutor();
     private final AtomicInteger remoteGeneration = new AtomicInteger(0);
     /** Caché de la biblioteca remota (null = sin cargar) y de qué cuenta es. */
@@ -405,7 +407,8 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
         appSettings = new AppSettings(this);
         metadataRepository = new MetadataRepository(this);
         onlineSearchCoordinator = new OnlineSearchCoordinator(this);
-        onlineSourceExtractor = new com.directozfy.spotify.SpotifySourceExtractor(this);
+        onlineSourceExtractor = new com.directozfy.core.spotify.SpotifySourceExtractor(
+                com.directozfy.spotify.SpotifySessionManager.getInstance(this));
         favoritesManager = new FavoritesManager(this);
         historyManager = new HistoryManager(this);
         playlistManager = new PlaylistManager(this);
@@ -436,7 +439,8 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
         navRemoteTab = findViewById(R.id.nav_remote_tab);
         navSideTabs = findViewById(R.id.nav_side_tabs);
         sectionLibraryLabel = findViewById(R.id.section_library_label);
-        spotifyLibrary = new com.directozfy.spotify.SpotifyLibrary(this);
+        spotifyLibrary = new com.directozfy.core.spotify.SpotifyLibrary(
+                com.directozfy.spotify.SpotifySessionManager.getInstance(this));
         // La app abre siempre en la biblioteca local (decisión del usuario, 03-12-2026).
         remoteSide = false;
         // En Remoto, "Buscar online" es la sección "Canciones" de la cuenta.
@@ -775,7 +779,11 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
     /** Error al reproducir: el aviso de Premium tal cual; el resto, con el texto genérico. */
     @NonNull
     private String extractErrorMessage(@NonNull Exception e) {
-        if (e instanceof com.directozfy.spotify.PlaybackUnavailableException) return e.getMessage();
+        if (e instanceof com.directozfy.core.spotify.PlaybackUnavailableException) {
+            return getString(((com.directozfy.core.spotify.PlaybackUnavailableException) e).reason
+                    == com.directozfy.core.spotify.PlaybackUnavailableException.Reason.FREE
+                    ? R.string.online_playback_free : R.string.online_playback_blocked);
+        }
         return getString(R.string.online_extract_error, errorText(e));
     }
 
@@ -1931,7 +1939,7 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
         }
         fetchRemote(MODE_REMOTE_PLAYLISTS, () -> {
             List<PlaylistManager.Playlist> out = new ArrayList<>();
-            for (com.directozfy.spotify.SpotifyLibrary.RemotePlaylist rp : spotifyLibrary.getPlaylists()) {
+            for (com.directozfy.core.spotify.SpotifyLibrary.RemotePlaylist rp : spotifyLibrary.getPlaylists()) {
                 out.add(PlaylistManager.Playlist.remote(rp.uri, rp.name, rp.length, rp.imageUrl));
             }
             return out;
@@ -2445,23 +2453,24 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
     /**
      * Crea en la cuenta de Spotify una copia privada de la playlist local. Las canciones de Spotify
      * pasan tal cual; las demás se buscan ("artista título", primer resultado) al ritmo de
-     * {@link com.directozfy.online.SearchThrottle}. Las que no se encuentran se omiten y se avisa.
+     * {@link com.directozfy.core.online.SearchThrottle}. Las que no se encuentran se omiten y se avisa.
      */
     private void copyPlaylistToSpotify(@NonNull PlaylistManager.Playlist p) {
         final List<FavoritesManager.Entry> entries = new ArrayList<>(p.entries);
         final String name = p.name;
         int toSearch = 0;
         for (FavoritesManager.Entry e : entries) if (!e.key.startsWith("spotify:track:")) toSearch++;
-        final long perSearch = com.directozfy.online.SearchThrottle.MIN_INTERVAL_MS;
+        final long perSearch = com.directozfy.core.online.SearchThrottle.MIN_INTERVAL_MS;
         Notice.makeText(this, getString(R.string.playlist_copy_spotify_started, name, toSearch,
                 (int) (toSearch * perSearch / 1000L)), Toast.LENGTH_LONG).show();
         try {
             remoteExecutor.execute(() -> {
                 String message;
                 try {
-                    com.directozfy.spotify.SpotifySearchProvider search =
-                            new com.directozfy.spotify.SpotifySearchProvider(getApplicationContext());
-                    com.directozfy.online.SearchThrottle throttle = com.directozfy.online.SearchThrottle.get();
+                    com.directozfy.core.spotify.SpotifySearchProvider search =
+                            new com.directozfy.core.spotify.SpotifySearchProvider(
+                                    com.directozfy.spotify.SpotifySessionManager.getInstance(getApplicationContext()));
+                    com.directozfy.core.online.SearchThrottle throttle = com.directozfy.core.online.SearchThrottle.get();
                     List<String> uris = new ArrayList<>();
                     int missing = 0;
                     for (FavoritesManager.Entry e : entries) {
@@ -2470,7 +2479,7 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
                             continue;
                         }
                         long wait = throttle.waitMs();
-                        if (wait > com.directozfy.online.SearchThrottle.MAX_AUTO_WAIT_MS) {
+                        if (wait > com.directozfy.core.online.SearchThrottle.MAX_AUTO_WAIT_MS) {
                             throw new java.io.IOException(getString(R.string.online_search_limited));
                         }
                         if (wait > 0) Thread.sleep(wait);
@@ -2624,11 +2633,11 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
             case AppSettings.QUICK_DOWNLOAD:
                 if (track != null) {
                     paintDownloadIcon(b, isDownloaded(track.title, track.artistOrChannel),
-                            DownloadHelper.isActive(track.pageUrl));
+                            com.directozfy.core.data.DownloadQueue.isActive(track.pageUrl));
                 } else if (song != null) {
                     boolean online = song.isOnline();
                     paintDownloadIcon(b, !online || isDownloaded(song.title, song.artist),
-                            online && DownloadHelper.isActive(song.favoriteKey()));
+                            online && com.directozfy.core.data.DownloadQueue.isActive(song.favoriteKey()));
                 }
                 return;
             default:
@@ -2722,7 +2731,7 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
         boolean all = true, active = false;
         for (Song s : playlistSongs(judged)) {
             if (!s.isOnline()) continue;
-            if (DownloadHelper.isActive(s.favoriteKey())) active = true;
+            if (com.directozfy.core.data.DownloadQueue.isActive(s.favoriteKey())) active = true;
             if (!isDownloaded(s.title, s.artist)) all = false;
         }
         boolean show = all || downloadsAvailable();
@@ -2751,12 +2760,12 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
     private void downloadPlaylistSongs(@NonNull PlaylistManager.Playlist p, @NonNull ImageButton b) {
         List<OnlineTrack> pending = new ArrayList<>();
         for (Song s : playlistSongs(p)) {
-            if (!s.isOnline() || isDownloaded(s.title, s.artist) || DownloadHelper.isActive(s.favoriteKey())) continue;
+            if (!s.isOnline() || isDownloaded(s.title, s.artist) || com.directozfy.core.data.DownloadQueue.isActive(s.favoriteKey())) continue;
             pending.add(trackOf(s));
         }
         if (pending.isEmpty()) {
             boolean anyActive = false;
-            for (Song s : playlistSongs(p)) anyActive |= s.isOnline() && DownloadHelper.isActive(s.favoriteKey());
+            for (Song s : playlistSongs(p)) anyActive |= s.isOnline() && com.directozfy.core.data.DownloadQueue.isActive(s.favoriteKey());
             Notice.makeText(this, anyActive ? R.string.download_in_progress : R.string.download_on_device,
                     Toast.LENGTH_SHORT).show();
             return;
@@ -2800,7 +2809,7 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
     private void updateDownloadBadge() {
         handler.removeCallbacks(downloadBadgeTick);
         if (managerCount == null || managerButton == null) return;
-        int n = DownloadHelper.activeCount();
+        int n = com.directozfy.core.data.DownloadQueue.activeCount();
         if (n != shownDownloadCount) {
             boolean fewer = shownDownloadCount > n;
             shownDownloadCount = n;
@@ -3074,19 +3083,19 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
     }
 
     /**
-     * Respeta el ritmo de {@link com.directozfy.online.SearchThrottle}: si toca esperar, avisa y
+     * Respeta el ritmo de {@link com.directozfy.core.online.SearchThrottle}: si toca esperar, avisa y
      * busca al terminar la espera (el indicador de carga sigue visible). Una búsqueda nueva
      * reemplaza a la que espera (generación).
      */
     private void runOnlineSearchPaced(@NonNull String query, int generation, boolean allowRetry) {
-        com.directozfy.online.SearchThrottle throttle = com.directozfy.online.SearchThrottle.get();
+        com.directozfy.core.online.SearchThrottle throttle = com.directozfy.core.online.SearchThrottle.get();
         long wait = throttle.waitMs();
         if (wait <= 0) {
             runOnlineSearch(query, generation, allowRetry);
             return;
         }
         boolean limited = throttle.isLimited();
-        if (limited && wait > com.directozfy.online.SearchThrottle.MAX_AUTO_WAIT_MS) {
+        if (limited && wait > com.directozfy.core.online.SearchThrottle.MAX_AUTO_WAIT_MS) {
             Notice.hide();
             onlineSearchCompleted = true;
             onlineTracks = new ArrayList<>();
@@ -3115,9 +3124,9 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
                 runOnUiThread(() -> {
                     if (isFinishing() || isDestroyed() || generation != onlineSearchGeneration.get()) return;
                     // Límite temporal: un solo reintento automático cuando pase (si es breve).
-                    if (allowRetry && outcome.isTotalFailure() && com.directozfy.online.SearchThrottle.get().isLimited()
-                            && com.directozfy.online.SearchThrottle.get().waitMs()
-                            <= com.directozfy.online.SearchThrottle.MAX_AUTO_WAIT_MS) {
+                    if (allowRetry && outcome.isTotalFailure() && com.directozfy.core.online.SearchThrottle.get().isLimited()
+                            && com.directozfy.core.online.SearchThrottle.get().waitMs()
+                            <= com.directozfy.core.online.SearchThrottle.MAX_AUTO_WAIT_MS) {
                         runOnlineSearchPaced(query, generation, false);
                         return;
                     }
@@ -3161,9 +3170,9 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
         final java.util.Set<String> seen = new java.util.HashSet<>();
         for (OnlineTrack t : onlineTracks) seen.add(t.pageUrl);
         // Una página (10) por pulsación, al ritmo de SearchThrottle.
-        long wait = com.directozfy.online.SearchThrottle.get().waitMs();
+        long wait = com.directozfy.core.online.SearchThrottle.get().waitMs();
         if (wait > 0) {
-            Notice.makeText(this, getString(com.directozfy.online.SearchThrottle.get().isLimited()
+            Notice.makeText(this, getString(com.directozfy.core.online.SearchThrottle.get().isLimited()
                     ? R.string.online_search_limited_retry : R.string.online_search_paced,
                     (int) Math.ceil(wait / 1000.0)), Toast.LENGTH_LONG).sticky().show();
         }
@@ -3171,7 +3180,7 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
             onlineExecutor.execute(() -> {
                 if (wait > 0) {
                     try {
-                        Thread.sleep(Math.min(wait, com.directozfy.online.SearchThrottle.MAX_AUTO_WAIT_MS));
+                        Thread.sleep(Math.min(wait, com.directozfy.core.online.SearchThrottle.MAX_AUTO_WAIT_MS));
                     } catch (InterruptedException e) {
                         return;
                     }
@@ -3414,7 +3423,7 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
         // Descargas antiguas se guardaban como "<título> - <canal>".
         final String fileTitle = DownloadHelper.findExisting(names[0]) != null ? names[0] : names[1];
         // Primero "en curso": el archivo a medias ya existe en disco con su nombre final.
-        if (DownloadHelper.isActive(track.pageUrl)) {
+        if (com.directozfy.core.data.DownloadQueue.isActive(track.pageUrl)) {
             Notice.makeText(this, R.string.download_in_progress, Toast.LENGTH_SHORT).show();
             return;
         }
@@ -3424,7 +3433,7 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
                     Toast.LENGTH_LONG).show();
             return;
         }
-        final DownloadHelper.Active job = DownloadHelper.begin(track.pageUrl, track.title);
+        final com.directozfy.core.data.DownloadQueue.Active job = com.directozfy.core.data.DownloadQueue.begin(track.pageUrl, track.title);
         if (job == null) {
             Notice.makeText(this, R.string.download_in_progress, Toast.LENGTH_SHORT).show();
             return;
@@ -3435,8 +3444,8 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
         final Context app = getApplicationContext();
         final OnlineSourceExtractor extractor = onlineSourceExtractor;
         try {
-            DownloadHelper.execute(() -> {
-                if (!DownloadHelper.claim(job)) {
+            com.directozfy.core.data.DownloadQueue.execute(() -> {
+                if (!com.directozfy.core.data.DownloadQueue.claim(job)) {
                     onLive(a -> Notice.makeText(a, R.string.download_cancelled, Toast.LENGTH_SHORT).show());
                     return;
                 }
@@ -3449,7 +3458,7 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
                             new DownloadHelper.ProgressListener() {
                                 @Override
                                 public void onProgress(int percent) {
-                                    DownloadHelper.setPercent(track.pageUrl, percent);
+                                    com.directozfy.core.data.DownloadQueue.setPercent(track.pageUrl, percent);
                                 }
 
                                 @Override
@@ -3467,7 +3476,7 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
                                 @Override
                                 public void onError(@NonNull String error) {
                                     onLive(a -> Notice.makeText(a,
-                                            DownloadHelper.CANCELLED.equals(error)
+                                            com.directozfy.core.data.DownloadQueue.CANCELLED.equals(error)
                                                     ? a.getString(R.string.download_cancelled)
                                                     : a.getString(R.string.download_error, error),
                                             Toast.LENGTH_LONG).show());
@@ -3477,7 +3486,7 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
                     onLive(a -> Notice.makeText(a, a.getString(R.string.download_error, errorText(e)),
                             Toast.LENGTH_LONG).show());
                 } finally {
-                    DownloadHelper.end(job);
+                    com.directozfy.core.data.DownloadQueue.end(job);
                     onLive(a -> {
                         a.updateDownloadBadge();
                         a.refreshRowButtons();
@@ -3485,7 +3494,7 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
                 }
             });
         } catch (RejectedExecutionException ignored) {
-            DownloadHelper.end(job);
+            com.directozfy.core.data.DownloadQueue.end(job);
             updateDownloadBadge();
         }
     }
@@ -3527,9 +3536,9 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
             @Override
             public void run() {
                 if (!frame.isShowing()) return;
-                List<DownloadHelper.Active> active = DownloadHelper.getActive();
+                List<com.directozfy.core.data.DownloadQueue.Active> active = com.directozfy.core.data.DownloadQueue.getActive();
                 java.util.Set<String> keys = new java.util.HashSet<>();
-                for (DownloadHelper.Active a : active) keys.add(a.key);
+                for (com.directozfy.core.data.DownloadQueue.Active a : active) keys.add(a.key);
                 // Quitar las terminadas (sin perder el foco: pasa a otra fila o a Cerrar).
                 for (java.util.Iterator<java.util.Map.Entry<String, View>> it = rows.entrySet().iterator(); it.hasNext(); ) {
                     java.util.Map.Entry<String, View> e = it.next();
@@ -3538,7 +3547,7 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
                     col.removeView(e.getValue());
                     it.remove();
                 }
-                for (DownloadHelper.Active a : active) {
+                for (com.directozfy.core.data.DownloadQueue.Active a : active) {
                     View row = rows.get(a.key);
                     if (row == null) {
                         row = downloadRow(frame, a);
@@ -3577,7 +3586,7 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
 
     /** Fila del gestor: título · estado, y a la derecha ⏸/▶ y ✕ (cuadrados, como en las listas). */
     @NonNull
-    private View downloadRow(@NonNull com.directozfy.ui.Modals.Frame frame, @NonNull DownloadHelper.Active a) {
+    private View downloadRow(@NonNull com.directozfy.ui.Modals.Frame frame, @NonNull com.directozfy.core.data.DownloadQueue.Active a) {
         int h = frame.dp(48);
         LinearLayout row = new LinearLayout(this);
         row.setGravity(android.view.Gravity.CENTER_VERTICAL);
@@ -3601,14 +3610,14 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
         ImageButton pause = squareButton(R.drawable.ic_pause, R.string.download_pause);
         pause.setTag("pause");
         pause.setOnClickListener(v -> {
-            boolean paused = DownloadHelper.togglePause(a.key);
+            boolean paused = com.directozfy.core.data.DownloadQueue.togglePause(a.key);
             Notice.makeText(this, paused ? R.string.download_paused : R.string.download_resumed,
                     Toast.LENGTH_SHORT).show();
         });
         ImageButton cancel = squareButton(R.drawable.ic_clear, R.string.download_cancel);
         cancel.setTag("cancel");
         cancel.setOnClickListener(v -> {
-            DownloadHelper.cancel(a.key);
+            com.directozfy.core.data.DownloadQueue.cancel(a.key);
             updateDownloadBadge();
         });
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(h, h);
@@ -4042,7 +4051,7 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
                             : (Song.isUnknownArtist(cur.artist) ? "" : cur.artist);
                 }
             }
-            String clean = com.directozfy.online.ArtistImages.cleanArtist(who);
+            String clean = com.directozfy.core.online.ArtistImages.cleanArtist(who);
             if (dynArtist[0] != null && clean.equalsIgnoreCase(dynArtist[0])) return;
             dynArtist[0] = clean;
             if (clean.isEmpty()) {
@@ -4050,7 +4059,7 @@ public class MainActivity extends AppCompatActivity implements PlayerController.
                 if (dimView != null) dimView.setBackgroundColor(dimNormal);
                 return;
             }
-            com.directozfy.online.ArtistImages.fetch(clean, (artist, images) -> {
+            com.directozfy.core.online.ArtistImages.fetch(clean, (artist, images) -> {
                 if (playerOverlay != view || !clean.equalsIgnoreCase(dynArtist[0])) return;
                 dynamic.setImages(images);
                 if (images.isEmpty() && dimView != null) dimView.setBackgroundColor(dimNormal);
