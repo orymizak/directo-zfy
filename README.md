@@ -3,8 +3,8 @@
 </p>
 
 <p align="center">
-  <b>Music player for Android TV, with a local/USB library and Zotify integration.</b><br>
-  Android 7.0+ (API 24) · ARMv7 / ARM64 · D-pad first
+  <b>Music player for Android TV and Desktop, with a local library and Zotify integration.</b><br>
+  Android TV 7.0+ (ARMv7 / ARM64) · macOS (Apple Silicon) · Windows (x64) · Linux (x64)
 </p>
 
 <p align="center">
@@ -24,13 +24,15 @@
 
 ## Overview
 
-Directo Zfy is a TV interface for your music: it plays your local library with the remote control
-and, for those who turn it on, integrates the [Zotify](https://github.com/Googolplexed0/zotify)
+Directo Zfy is a music player for Android TV and desktop (macOS, Windows, Linux): it plays your
+local library and, for those who turn it on, integrates the [Zotify](https://github.com/Googolplexed0/zotify)
 engine through [librespot-java](https://github.com/orymizak/librespot-java). The app always opens on
 your local library; nothing online happens until you enable it in Settings › Advanced.
 
 ## What's new
 
+- **Desktop app (macOS, Windows, Linux):** native installers (`.dmg`, `.msi`, `.deb`) with Java 17,
+  JavaFX 21 and FFmpeg bundled — no extra runtime required.
 - **Local | Remote** in the side menu. Remote shows your Spotify account, read-only: search,
   saved songs, playlists and recently played.
 - **Downloadable remote playlists:** ⬇ creates (or updates) a linked local copy and downloads its
@@ -57,27 +59,46 @@ your local library; nothing online happens until you enable it in Settings › A
 
 ## Requirements
 
-- Android TV 7.0 (API 24) or later; ARMv7 or ARM64
-- Reference device: Sony BRAVIA VU3 (Android 11, 2 GB RAM)
-- For the optional integration: an old Spotify Premium account (see the warning above)
+- **Android TV:** 7.0 (API 24) or later; ARMv7 or ARM64 (reference device: Sony BRAVIA VU3, Android 11, 2 GB RAM)
+- **Desktop:** macOS (Apple Silicon / arm64), Windows (x64) or Linux (x64, Debian/Ubuntu); Java and FFmpeg are bundled in the installer
+- **Optional online integration:** an old Spotify Premium account (see the warning above)
 
 ## Installation and updates
+
+### Android TV
 
 Download the `.apk` from [Releases](https://github.com/orymizak/directo-zfy/releases) and check it
 against `SHA256SUMS`. On Android TV, allow installs from unknown sources for the file manager or
 browser you use. From then on the app tells you when a new version is out and installs it from
 Settings › General › *Check for updates now*.
 
+### Desktop (macOS, Windows, Linux)
+
+Download the installer for your OS from [Releases](https://github.com/orymizak/directo-zfy/releases)
+and check it against `SHA256SUMS-desktop.txt`:
+
+- **macOS (Apple Silicon):** `Directo-Zfy-*-macos-arm64.dmg`
+- **Windows (x64):** `Directo-Zfy-*-windows-x64.msi`
+- **Linux (x64):** `Directo-Zfy-*-linux-x64.deb`
+
+> [!NOTE]
+> **Unsigned desktop installers:**
+> - **macOS (Gatekeeper):** the first time, right-click → *Open* (or run `xattr -cr "/Applications/Directo Zfy.app"`).
+> - **Windows (SmartScreen):** click *More info* → *Run anyway*.
+
 ## Build
 
-JDK 17 and Android SDK (compileSdk 34). The project has two modules:
+JDK 17 (and Android SDK `compileSdk 34` for `:app`). The project has three modules:
 
-- `core`: pure Java (no Android). Online contracts, HTTP client and tagging.
+- `core`: pure Java (no Android). Online contracts, Spotify/librespot layer, HTTP client, stores and tagging.
 - `app`: the Android TV app.
+- `desktop`: the JavaFX desktop app (macOS, Windows, Linux).
 
 ```bash
-./gradlew assembleDebug
-./gradlew assembleRelease   # R8; sign before installing
+./gradlew assembleDebug              # Android TV debug APK
+./gradlew assembleRelease            # Android TV release APK (R8; sign before installing)
+./gradlew :desktop:run               # Run desktop app from source
+./gradlew :desktop:jpackageInstaller # Native installer for the current OS (.dmg / .msi / .deb)
 ```
 
 - UI strings come from `scripts/i18n/strings.py`: edit it and run
@@ -91,8 +112,10 @@ JDK 17 and Android SDK (compileSdk 34). The project has two modules:
 
 1. Bump `versionName` and `versionCode` in `app/build.gradle`.
 2. Sign the release APK, always with the same key.
-3. Create the release with tag `vX.Y.Z` and attach the `.apk` and its `SHA256SUMS`
+3. Create the release with tag `vX.Y` (or `vX.Y.Z`) and attach the `.apk` and its `SHA256SUMS`
    (`shasum -a 256 *.apk > SHA256SUMS`).
+4. Pushing the `v*` tag triggers GitHub Actions (`.github/workflows/desktop-release.yml`), which
+   automatically builds and attaches the `.dmg`, `.msi`, `.deb` installers and `SHA256SUMS-desktop.txt`.
 
 ## The librespot-java fork
 
@@ -111,8 +134,6 @@ Details in the fork's `CHANGELOG.md`.
 
 ## Roadmap
 
-- Desktop version (macOS, Windows, Linux) sharing the `core` module; plan in [`PLAN.md`](PLAN.md)
-  (in Spanish).
 - Cache for the remote library, so large collections load faster.
 
 ## Credits and license

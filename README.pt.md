@@ -3,8 +3,8 @@
 </p>
 
 <p align="center">
-  <b>Player de música para Android TV, com biblioteca local/USB e integração com o Zotify.</b><br>
-  Android 7.0+ (API 24) · ARMv7 / ARM64 · Feito para o D-pad
+  <b>Player de música para Android TV e desktop, com biblioteca local e integração com o Zotify.</b><br>
+  Android TV 7.0+ (ARMv7 / ARM64) · macOS (Apple Silicon) · Windows (x64) · Linux (x64)
 </p>
 
 <p align="center">
@@ -24,13 +24,15 @@
 
 ## Visão geral
 
-Directo Zfy é uma interface de TV para a sua música: toca sua biblioteca local com o controle
-remoto e, para quem ativar, integra o motor do [Zotify](https://github.com/Googolplexed0/zotify) por
-meio do [librespot-java](https://github.com/orymizak/librespot-java). O app sempre abre na sua
+Directo Zfy é um player de música para Android TV e desktop (macOS, Windows, Linux): toca sua
+biblioteca local e, para quem ativar, integra o motor do [Zotify](https://github.com/Googolplexed0/zotify)
+por meio do [librespot-java](https://github.com/orymizak/librespot-java). O app sempre abre na sua
 biblioteca local; nada online acontece até você ativar em Configurações › Avançado.
 
 ## Novidades
 
+- **App desktop (macOS, Windows, Linux):** instaladores nativos (`.dmg`, `.msi`, `.deb`) com
+  Java 17, JavaFX 21 e FFmpeg incluídos, sem precisar instalar nada à parte.
 - **Local | Remoto** no menu lateral. Remoto mostra sua conta do Spotify, somente leitura:
   busca, músicas salvas, playlists e tocadas recentemente.
 - **Playlists remotas para baixar:** ⬇ cria (ou atualiza) uma cópia local vinculada e baixa as
@@ -57,27 +59,46 @@ biblioteca local; nada online acontece até você ativar em Configurações › 
 
 ## Requisitos
 
-- Android TV 7.0 (API 24) ou superior; ARMv7 ou ARM64
-- Aparelho de referência: Sony BRAVIA VU3 (Android 11, 2 GB de RAM)
-- Para a integração opcional: uma conta Spotify Premium antiga (veja o aviso acima)
+- **Android TV:** 7.0 (API 24) ou superior; ARMv7 ou ARM64 (aparelho de referência: Sony BRAVIA VU3, Android 11, 2 GB de RAM)
+- **Desktop:** macOS (Apple Silicon / arm64), Windows (x64) ou Linux (x64, Debian/Ubuntu); Java e FFmpeg já vêm incluídos no instalador
+- **Integração online opcional:** uma conta Spotify Premium antiga (veja o aviso acima)
 
 ## Instalação e atualizações
+
+### Android TV
 
 Baixe o `.apk` em [Releases](https://github.com/orymizak/directo-zfy/releases) e confira com o
 `SHA256SUMS`. No Android TV, permita instalar apps de fontes desconhecidas para o gerenciador de
 arquivos ou navegador que você usa. A partir daí o app avisa quando sai uma versão nova e a instala
 em Configurações › Geral › *Procurar atualizações agora*.
 
+### Desktop (macOS, Windows, Linux)
+
+Baixe o instalador do seu sistema em [Releases](https://github.com/orymizak/directo-zfy/releases) e
+confira com `SHA256SUMS-desktop.txt`:
+
+- **macOS (Apple Silicon):** `Directo-Zfy-*-macos-arm64.dmg`
+- **Windows (x64):** `Directo-Zfy-*-windows-x64.msi`
+- **Linux (x64):** `Directo-Zfy-*-linux-x64.deb`
+
+> [!NOTE]
+> **Instaladores desktop sem assinatura de código:**
+> - **macOS (Gatekeeper):** na primeira vez, clique com o botão direito → *Abrir* (ou rode `xattr -cr "/Applications/Directo Zfy.app"`).
+> - **Windows (SmartScreen):** clique em *Mais informações* → *Executar assim mesmo*.
+
 ## Compilar
 
-JDK 17 e Android SDK (compileSdk 34). O projeto tem dois módulos:
+JDK 17 (e Android SDK `compileSdk 34` para `:app`). O projeto tem três módulos:
 
-- `core`: Java puro (sem Android). Contratos online, cliente HTTP e tags.
+- `core`: Java puro (sem Android). Contratos online, camada Spotify/librespot, cliente HTTP, armazenamento e tags.
 - `app`: o app de Android TV.
+- `desktop`: o app desktop em JavaFX (macOS, Windows, Linux).
 
 ```bash
-./gradlew assembleDebug
-./gradlew assembleRelease   # R8; assine antes de instalar
+./gradlew assembleDebug              # APK debug de Android TV
+./gradlew assembleRelease            # APK release de Android TV (R8; assine antes de instalar)
+./gradlew :desktop:run               # Executar o app desktop a partir do código-fonte
+./gradlew :desktop:jpackageInstaller # Instalador nativo para o SO atual (.dmg / .msi / .deb)
 ```
 
 - Os textos da interface vêm de `scripts/i18n/strings.py`: edite-o e rode
@@ -91,8 +112,10 @@ JDK 17 e Android SDK (compileSdk 34). O projeto tem dois módulos:
 
 1. Aumente `versionName` e `versionCode` em `app/build.gradle`.
 2. Assine o APK de release, sempre com a mesma chave.
-3. Crie o release com a tag `vX.Y.Z` e anexe o `.apk` e seu `SHA256SUMS`
+3. Crie o release com a tag `vX.Y` (ou `vX.Y.Z`) e anexe o `.apk` e seu `SHA256SUMS`
    (`shasum -a 256 *.apk > SHA256SUMS`).
+4. Ao enviar a tag `v*`, o GitHub Actions (`.github/workflows/desktop-release.yml`) compila e anexa
+   automaticamente os instaladores `.dmg`, `.msi`, `.deb` e `SHA256SUMS-desktop.txt`.
 
 ## O fork do librespot-java
 
@@ -111,8 +134,6 @@ Detalhes no `CHANGELOG.md` do fork.
 
 ## Em breve
 
-- Versão desktop (macOS, Windows, Linux) compartilhando o módulo `core`; plano em [`PLAN.md`](PLAN.md)
-  (em espanhol).
 - Cache da biblioteca remota, para coleções grandes carregarem mais rápido.
 
 ## Créditos e licença
