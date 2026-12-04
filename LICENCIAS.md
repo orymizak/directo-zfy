@@ -14,6 +14,7 @@
 |---|---|---|---|---|
 | librespot-java (`librespot-lib`, fork modificado [orymizak/librespot-java](https://github.com/orymizak/librespot-java) basado en librespot-org/librespot-java `52a8c24`) | librespot-org / gianlu; modificaciones: orymizak | Apache-2.0 | motor de sesión y streaming Spotify | dependencia enlazada (fork) |
 | go-librespot (`spclient/pathfinder.go`, `daemon/search.go`) | devgianlu y colaboradores — github.com/devgianlu/go-librespot | GPL-3.0 | referencia de la búsqueda por pathfinder (consulta `searchTracks` y su hash) en `SpotifySearchProvider` | adaptado (consultado 03-12-2026) |
+| librespot (Rust; `protocol/proto/collection2v2.proto`, `audio/src/fetch/mod.rs`) | librespot-org y colaboradores — github.com/librespot-org/librespot | MIT | referencia: biblioteca remota (`SpotifyLibrary`, colección por spclient) y correcciones portadas al fork (p. ej. respaldo de CDN, librespot#1722) | adaptado (consultado 04-12-2026) |
 | Zotify (modelo `LoginHandler`) | Zotify Contributors (`Copyright (c) 2026`) | zlib | diseño de autenticación y sesión reutilizable | atribución conservada |
 | Media3 / ExoPlayer 1.4.1 | Google | Apache-2.0 | reproducción de audio | dependencia |
 | OkHttp 4.12.0 | Square | Apache-2.0 | cliente HTTP compartido (`HttpClientProvider`) | dependencia |

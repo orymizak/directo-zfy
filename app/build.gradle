@@ -59,7 +59,7 @@ dependencies {
     if (project.findProperty('librespotLocal') == 'true') {
         implementation 'xyz.gianlu.librespot:librespot-lib:1.6.6-SNAPSHOT'
     } else {
-        implementation 'com.github.orymizak.librespot-java:librespot-lib:a062f12cc9f223f98c3a165a7f9ad9ee1e94da74'
+        implementation 'com.github.orymizak.librespot-java:librespot-lib:74afb47d9d507e3cfbe4e6ceb22addb902912e3e'
     }
     // Almacenamiento cifrado (Android Keystore) y QR local para TV
     implementation 'androidx.security:security-crypto:1.0.0'
